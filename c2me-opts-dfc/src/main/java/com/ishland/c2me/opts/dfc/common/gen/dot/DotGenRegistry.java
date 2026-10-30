@@ -1,25 +1,22 @@
 /*
- * The MIT License (MIT)
+ * SPDX-License-Identifier: LGPL-3.0-only
+ *
+ * This file is a part of Concurrent Chunk Management Engine,
+ * a mod designed to improve the chunk performance of Minecraft.
  *
  * Copyright (c) 2021-2026 ishland
  *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as
+ * published by the Free Software Foundation, version 3 only.
  *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
- * THE SOFTWARE.
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 package com.ishland.c2me.opts.dfc.common.gen.dot;
@@ -27,7 +24,7 @@ package com.ishland.c2me.opts.dfc.common.gen.dot;
 import com.ishland.c2me.opts.dfc.common.ast.AstNode;
 import com.ishland.c2me.opts.dfc.common.ast.conversion.ToF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.conversion.ToF64Node;
-import com.ishland.c2me.opts.dfc.common.ast.integration.lithostitched.misc.GenericFastNoiseF64Node;
+import com.ishland.c2me.opts.dfc.common.ast.integration.lithostitched.misc.GenericFastNoiseF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.integration.lithostitched.misc.MixNode;
 import com.ishland.c2me.opts.dfc.common.ast.integration.lithostitched.misc.SelectF64Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.CoordinateF32Node;
@@ -36,20 +33,26 @@ import com.ishland.c2me.opts.dfc.common.ast.misc.GradientF64Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.IntervalSelectF64Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.LerpNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.RangeChoiceF64Node;
+import com.ishland.c2me.opts.dfc.common.ast.misc.MaskNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.RepositionNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.BeardifierNode;
-import com.ishland.c2me.opts.dfc.common.ast.misc.CacheLikeF32Node;
+import com.ishland.c2me.opts.dfc.common.ast.misc.BlendAlphaF32Node;
+import com.ishland.c2me.opts.dfc.common.ast.misc.BlendDensityF32Node;
+import com.ishland.c2me.opts.dfc.common.ast.misc.BlendOffsetF32Node;
+import com.ishland.c2me.opts.dfc.common.ast.misc.CacheF32Node;
+import com.ishland.c2me.opts.dfc.common.ast.misc.ClampF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.ConstantF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.ConstantF64Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.CoordinateF64Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.DelegateNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.EndIslandsNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.FindTopSurfaceNode;
+import com.ishland.c2me.opts.dfc.common.ast.misc.InterpolatedF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.IntervalSelectF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.Multi2SingleNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.RangeChoiceF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.RoundingDFNode;
-import com.ishland.c2me.opts.dfc.common.ast.misc.GenericShiftedF64NoiseNode;
+import com.ishland.c2me.opts.dfc.common.ast.misc.GenericShiftedF32NoiseNode;
 import com.ishland.c2me.opts.dfc.common.ast.spline.SplineNormalNode;
 import com.ishland.c2me.opts.dfc.common.gen.CodeGenRegistry;
 import com.ishland.c2me.opts.dfc.common.gen.dot.emitters.BinaryNodeDotEmitters;
@@ -91,11 +94,20 @@ public class DotGenRegistry {
         );
 
         REGISTRY.registerExactMatch(
-                CacheLikeF32Node.class,
-                (DotEmitter<CacheLikeF32Node>) (node, context, builder) ->
+                CacheF32Node.class,
+                (DotEmitter<CacheF32Node>) (node, context, builder) ->
                         builder
                                 .folderShape()
-                                .label("CacheLikeF32\\n" + node.getCacheLike().c2me$describeCacheLike())
+                                .label("CacheF32")
+                                .edge(context.generate(node.getDelegate())).label("delegate").finish()
+                                .build()
+        );
+        REGISTRY.registerExactMatch(
+                InterpolatedF32Node.class,
+                (DotEmitter<InterpolatedF32Node>) (node, context, builder) ->
+                        builder
+                                .folderShape()
+                                .label("InterpolatedF32\\ncellSizeXz=" + node.getCellSizeXz() + ",cellSizeY=" + node.getCellSizeY())
                                 .edge(context.generate(node.getDelegate())).label("delegate").finish()
                                 .build()
         );
@@ -144,8 +156,8 @@ public class DotGenRegistry {
 
         );
         REGISTRY.registerExactMatch(
-                GenericShiftedF64NoiseNode.class,
-                (DotEmitter<GenericShiftedF64NoiseNode>) (node, context, builder) ->
+                GenericShiftedF32NoiseNode.class,
+                (DotEmitter<GenericShiftedF32NoiseNode>) (node, context, builder) ->
                         builder
                                 .hexagonShape()
                                 .label("GenericShiftedF64Noise")
@@ -329,6 +341,15 @@ public class DotGenRegistry {
                                 .build()
         );
         REGISTRY.registerExactMatch(
+                MaskNode.class,
+                (DotEmitter<MaskNode>) (node, context, builder) ->
+                        builder
+                                .hexagonShape()
+                                .label("Mask\\naxes=" + node.maskedAxes + " x=" + node.x + " y=" + node.y + " z=" + node.z)
+                                .edge(context.generate(node.input)).label("input").finish()
+                                .build()
+        );
+        REGISTRY.registerExactMatch(
                 RoundingDFNode.class,
                 (DotEmitter<RoundingDFNode>) (node, context, builder) ->
                         builder
@@ -342,11 +363,45 @@ public class DotGenRegistry {
 //        REGISTRY.registerExactMatch(SplineAstNode.class, SplineAstNodeDotEmitter.INSTANCE);
 
         REGISTRY.registerExactMatch(
+                ClampF32Node.class,
+                (DotEmitter<ClampF32Node>) (node, context, builder) ->
+                        builder
+                                .boxShape()
+                                .label("Clamp [" + node.min + ", " + node.max + "]")
+                                .edge(context.generate(node.input)).label("input").finish()
+                                .build()
+        );
+        REGISTRY.registerExactMatch(
+                BlendAlphaF32Node.class,
+                (DotEmitter<BlendAlphaF32Node>) (node, context, builder) ->
+                        builder
+                                .trapeziumShape()
+                                .label("BlendAlpha")
+                                .build()
+        );
+        REGISTRY.registerExactMatch(
+                BlendOffsetF32Node.class,
+                (DotEmitter<BlendOffsetF32Node>) (node, context, builder) ->
+                        builder
+                                .trapeziumShape()
+                                .label("BlendOffset")
+                                .build()
+        );
+        REGISTRY.registerExactMatch(
+                BlendDensityF32Node.class,
+                (DotEmitter<BlendDensityF32Node>) (node, context, builder) ->
+                        builder
+                                .trapeziumShape()
+                                .label("BlendDensity")
+                                .edge(context.generate(node.input)).label("input").finish()
+                                .build()
+        );
+        REGISTRY.registerExactMatch(
                 DelegateNode.class,
                 (DotEmitter<DelegateNode>) (node, context, builder) ->
                         builder
                                 .trapeziumShape()
-                                .label(String.format("delegate %s", node.getDelegate()))
+                                .label(String.format("delegate %s", node.getDelegate()).replace("\"", "\\\""))
                                 .build()
         );
         REGISTRY.registerExactMatch(
@@ -366,8 +421,8 @@ public class DotGenRegistry {
                                 .build()
         );
         REGISTRY.registerExactMatch(
-                GenericFastNoiseF64Node.class,
-                (DotEmitter<GenericFastNoiseF64Node>) (node, context, builder) ->
+                GenericFastNoiseF32Node.class,
+                (DotEmitter<GenericFastNoiseF32Node>) (node, context, builder) ->
                         builder
                                 .hexagonShape()
                                 .label("FastNoise")

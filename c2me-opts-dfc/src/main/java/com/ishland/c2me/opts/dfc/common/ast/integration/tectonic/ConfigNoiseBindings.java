@@ -1,25 +1,22 @@
 /*
- * The MIT License (MIT)
+ * SPDX-License-Identifier: LGPL-3.0-only
+ *
+ * This file is a part of Concurrent Chunk Management Engine,
+ * a mod designed to improve the chunk performance of Minecraft.
  *
  * Copyright (c) 2021-2026 ishland
  *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as
+ * published by the Free Software Foundation, version 3 only.
  *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
- * THE SOFTWARE.
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 package com.ishland.c2me.opts.dfc.common.ast.integration.tectonic;
@@ -29,10 +26,14 @@ import com.ishland.c2me.opts.dfc.common.ast.FrontendRegistry;
 import com.ishland.c2me.opts.dfc.common.ast.McToAst;
 import com.ishland.c2me.opts.dfc.common.ast.binary.AddNode;
 import com.ishland.c2me.opts.dfc.common.ast.binary.MulNode;
+import com.ishland.c2me.opts.dfc.common.ast.conversion.ToF64Node;
+import com.ishland.c2me.opts.dfc.common.ast.misc.ConstantF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.ConstantF64Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.CoordinateF64Node;
-import com.ishland.c2me.opts.dfc.common.ast.misc.GenericShiftedF64NoiseNode;
+import com.ishland.c2me.opts.dfc.common.ast.misc.GenericShiftedF32NoiseNode;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.util.math.noise.FractalNoiseParameters;
 import net.minecraft.world.gen.densityfunction.DensityFunction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -69,12 +70,12 @@ public class ConfigNoiseBindings {
         if (FabricLoader.getInstance().isModLoaded("tectonic")) {
             try {
                 class_ConfigNoise = Class.forName("dev.worldgen.tectonic.worldgen.densityfunction.ConfigNoise");
-                mh_noise = MethodHandles.lookup().findVirtual(class_ConfigNoise, "noise", MethodType.methodType(DensityFunction.Noise.class));
+                mh_noise = MethodHandles.lookup().findVirtual(class_ConfigNoise, "noise", MethodType.methodType(RegistryEntry.class));
                 mh_shiftX = MethodHandles.lookup().findVirtual(class_ConfigNoise, "shiftX", MethodType.methodType(DensityFunction.class));
                 mh_shiftZ = MethodHandles.lookup().findVirtual(class_ConfigNoise, "shiftZ", MethodType.methodType(DensityFunction.class));
-                mh_scale = MethodHandles.lookup().findVirtual(class_ConfigNoise, "scale", MethodType.methodType(double.class));
-                mh_multiplier = MethodHandles.lookup().findVirtual(class_ConfigNoise, "multiplier", MethodType.methodType(double.class));
-                mh_offset = MethodHandles.lookup().findVirtual(class_ConfigNoise, "offset", MethodType.methodType(double.class));
+                mh_scale = MethodHandles.lookup().findVirtual(class_ConfigNoise, "scale", MethodType.methodType(float.class));
+                mh_multiplier = MethodHandles.lookup().findVirtual(class_ConfigNoise, "multiplier", MethodType.methodType(float.class));
+                mh_offset = MethodHandles.lookup().findVirtual(class_ConfigNoise, "offset", MethodType.methodType(float.class));
                 mh_smootherScaling = MethodHandles.lookup().findVirtual(class_ConfigNoise, "smootherScaling", MethodType.methodType(boolean.class));
                 available = true;
                 LOGGER.info("Bound to tectonic dev.worldgen.tectonic.worldgen.densityfunction.ConfigNoise");
@@ -102,28 +103,28 @@ public class ConfigNoiseBindings {
                 if ((boolean) MH_smootherScaling.invoke(function)) {
                     return new AddNode(
                             new MulNode(
-                                    new GenericShiftedF64NoiseNode(
-                                            new MulNode(new AddNode(CoordinateF64Node.AXIS_X, McToAst.toAst((DensityFunction) MH_shiftX.invoke(function))), new ConstantF64Node((double) MH_scale.invoke(function))),
+                                    new GenericShiftedF32NoiseNode(
+                                            new MulNode(new AddNode(CoordinateF64Node.AXIS_X, new ToF64Node(McToAst.toAst((DensityFunction) MH_shiftX.invoke(function)))), new ConstantF64Node((float) MH_scale.invoke(function))),
                                             new ConstantF64Node(0.0),
-                                            new MulNode(new AddNode(CoordinateF64Node.AXIS_Z, McToAst.toAst((DensityFunction) MH_shiftZ.invoke(function))), new ConstantF64Node((double) MH_scale.invoke(function))),
-                                            (DensityFunction.Noise) MH_noise.invoke(function)
+                                            new MulNode(new AddNode(CoordinateF64Node.AXIS_Z, new ToF64Node(McToAst.toAst((DensityFunction) MH_shiftZ.invoke(function)))), new ConstantF64Node((float) MH_scale.invoke(function))),
+                                            (RegistryEntry<FractalNoiseParameters>) MH_noise.invoke(function)
                                     ),
-                                    new ConstantF64Node((double) MH_multiplier.invoke(function))
+                                    new ConstantF32Node((float) MH_multiplier.invoke(function))
                             ),
-                            new ConstantF64Node((double) MH_offset.invoke(function))
+                            new ConstantF32Node((float) MH_offset.invoke(function))
                     );
                 } else {
                     return new AddNode(
                             new MulNode(
-                                    new GenericShiftedF64NoiseNode(
-                                            new AddNode(new MulNode(CoordinateF64Node.AXIS_X, new ConstantF64Node((double) MH_scale.invoke(function))), McToAst.toAst((DensityFunction) MH_shiftX.invoke(function))),
+                                    new GenericShiftedF32NoiseNode(
+                                            new AddNode(new MulNode(CoordinateF64Node.AXIS_X, new ConstantF64Node((float) MH_scale.invoke(function))), new ToF64Node(McToAst.toAst((DensityFunction) MH_shiftX.invoke(function)))),
                                             new ConstantF64Node(0.0),
-                                            new AddNode(new MulNode(CoordinateF64Node.AXIS_Z, new ConstantF64Node((double) MH_scale.invoke(function))), McToAst.toAst((DensityFunction) MH_shiftZ.invoke(function))),
-                                            (DensityFunction.Noise) MH_noise.invoke(function)
+                                            new AddNode(new MulNode(CoordinateF64Node.AXIS_Z, new ConstantF64Node((float) MH_scale.invoke(function))), new ToF64Node(McToAst.toAst((DensityFunction) MH_shiftZ.invoke(function)))),
+                                            (RegistryEntry<FractalNoiseParameters>) MH_noise.invoke(function)
                                     ),
-                                    new ConstantF64Node((double) MH_multiplier.invoke(function))
+                                    new ConstantF32Node((float) MH_multiplier.invoke(function))
                             ),
-                            new ConstantF64Node((double) MH_offset.invoke(function))
+                            new ConstantF32Node((float) MH_offset.invoke(function))
                     );
                 }
             } catch (Throwable e) {

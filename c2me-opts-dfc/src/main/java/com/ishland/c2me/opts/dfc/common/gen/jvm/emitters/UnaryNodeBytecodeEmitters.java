@@ -1,25 +1,22 @@
 /*
- * The MIT License (MIT)
+ * SPDX-License-Identifier: LGPL-3.0-only
+ *
+ * This file is a part of Concurrent Chunk Management Engine,
+ * a mod designed to improve the chunk performance of Minecraft.
  *
  * Copyright (c) 2021-2026 ishland
  *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as
+ * published by the Free Software Foundation, version 3 only.
  *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
- * THE SOFTWARE.
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 package com.ishland.c2me.opts.dfc.common.gen.jvm.emitters;
@@ -45,491 +42,466 @@ import com.ishland.c2me.opts.dfc.common.ast.unary.SqueezeNode;
 import com.ishland.c2me.opts.dfc.common.gen.CodeGenRegistry;
 import com.ishland.c2me.opts.dfc.common.gen.jvm.BytecodeEmitter;
 import com.ishland.c2me.opts.dfc.common.gen.jvm.BytecodeGen;
-import com.ishland.c2me.opts.dfc.common.gen.meta.ValuesMethodDef;
-import com.ishland.c2me.opts.dfc.common.gen.meta.ValuesMethodDefF64;
+import com.ishland.c2me.opts.dfc.common.gen.jvm.PointwiseBytecodeEmitter;
+import com.ishland.c2me.opts.dfc.common.gen.jvm.Value;
 import org.objectweb.asm.Label;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.commons.InstructionAdapter;
 
-import static com.ishland.c2me.opts.dfc.common.gen.jvm.BytecodeEmitter.toASMType;
+public final class UnaryNodeBytecodeEmitters {
 
-public class UnaryNodeBytecodeEmitters {
+    private UnaryNodeBytecodeEmitters() {
+    }
 
-    public abstract static class AbstractGenericUnaryNodeBytecodeEmitter<T extends AbstractUnaryNode> implements BytecodeEmitter<T> {
+    private abstract static class AbstractUnaryEmitter<T extends AbstractUnaryNode> implements PointwiseBytecodeEmitter<T> {
+
         @Override
-        public final void doBytecodeGenSingle(T node, BytecodeGen.Context context, InstructionAdapter m, BytecodeGen.Context.LocalVarConsumer localVarConsumer) {
-            AstNode.ReturnType returnType = node.getReturnType();
-            Type asmType = toASMType(returnType);
-            ValuesMethodDef operandMethod = context.newSingleMethod(node.operand);
-            context.callDelegateSingle(m, operandMethod, returnType);
-            this.bytecodeGenInstruction(node, m, localVarConsumer, returnType);
-            m.areturn(asmType);
+        public final void emitBytecode(T node, BytecodeGen.Unit unit, Value dst, BytecodeGen.UnitKind mode) {
+            emitOperation(node, unit, BytecodeEmitter.toASMType(node.getReturnType()), dst);
+        }
+
+        protected abstract void emitOperation(T node, BytecodeGen.Unit unit, Type type, Value dst);
+
+    }
+
+    private static void emitMathUnary(BytecodeGen.Unit unit, Type type, Value dst, String name) {
+        InstructionAdapter m = unit.instructionAdapter();
+        if (type == Type.FLOAT_TYPE) {
+            m.cast(Type.FLOAT_TYPE, Type.DOUBLE_TYPE);
+        }
+        m.invokestatic(
+                Type.getInternalName(Math.class),
+                name,
+                Type.getMethodDescriptor(Type.DOUBLE_TYPE, Type.DOUBLE_TYPE),
+                false
+        );
+        if (type == Type.FLOAT_TYPE) {
+            m.cast(Type.DOUBLE_TYPE, Type.FLOAT_TYPE);
+        }
+        dst.store(m, type);
+    }
+
+    public static final class AbsEmitter extends AbstractUnaryEmitter<AbsNode> {
+
+        public static final AbsEmitter INSTANCE = new AbsEmitter();
+
+        private AbsEmitter() {
         }
 
         @Override
-        public final void doBytecodeGenMulti(T node, BytecodeGen.Context context, InstructionAdapter m, BytecodeGen.Context.LocalVarConsumer localVarConsumer) {
-            AstNode.ReturnType returnType = node.getReturnType();
-            Type asmType = toASMType(returnType);
-            ValuesMethodDef operandMethod = context.newMultiMethod(node.operand);
-            context.callDelegateMulti(m, operandMethod, returnType);
-            context.doCountedLoop(m, localVarConsumer, idx -> {
-                m.load(1, InstructionAdapter.OBJECT_TYPE);
-                m.load(idx, Type.INT_TYPE);
+        protected void emitOperation(AbsNode node, BytecodeGen.Unit unit, Type type, Value dst) {
+            InstructionAdapter m = unit.instructionAdapter();
+            unit.emitOperand(node.operand);
+            m.invokestatic(Type.getInternalName(Math.class), "abs", Type.getMethodDescriptor(type, type), false);
+            dst.store(m, type);
+        }
+
+    }
+
+    public static final class CeilEmitter extends AbstractUnaryEmitter<CeilNode> {
+
+        public static final CeilEmitter INSTANCE = new CeilEmitter();
+
+        private CeilEmitter() {
+        }
+
+        @Override
+        protected void emitOperation(CeilNode node, BytecodeGen.Unit unit, Type type, Value dst) {
+            unit.emitOperand(node.operand);
+            emitMathUnary(unit, type, dst, "ceil");
+        }
+
+    }
+
+    public static final class CosEmitter extends AbstractUnaryEmitter<CosNode> {
+
+        public static final CosEmitter INSTANCE = new CosEmitter();
+
+        private CosEmitter() {
+        }
+
+        @Override
+        protected void emitOperation(CosNode node, BytecodeGen.Unit unit, Type type, Value dst) {
+            unit.emitOperand(node.operand);
+            emitMathUnary(unit, type, dst, "cos");
+        }
+
+    }
+
+    public static final class CubeEmitter extends AbstractUnaryEmitter<CubeNode> {
+
+        public static final CubeEmitter INSTANCE = new CubeEmitter();
+
+        private CubeEmitter() {
+        }
+
+        @Override
+        protected void emitOperation(CubeNode node, BytecodeGen.Unit unit, Type type, Value dst) {
+            InstructionAdapter m = unit.instructionAdapter();
+            unit.emitOperand(node.operand);
+            if (type == Type.FLOAT_TYPE) {
+                m.dup();
+                m.dup();
+            } else {
                 m.dup2();
-                m.aload(asmType);
-                this.bytecodeGenInstruction(node, m, localVarConsumer, returnType);
-                m.astore(asmType);
-            });
-            m.areturn(Type.VOID_TYPE);
+                m.dup2();
+            }
+            m.mul(type);
+            m.mul(type);
+            dst.store(m, type);
         }
 
-        public abstract void bytecodeGenInstruction(T node, InstructionAdapter m, BytecodeGen.Context.LocalVarConsumer localVarConsumer, AstNode.ReturnType returnType);
     }
 
-    public static class AbsNodeEmitter extends AbstractGenericUnaryNodeBytecodeEmitter<AbsNode> {
-        public static final AbsNodeEmitter INSTANCE = new AbsNodeEmitter();
+    public static final class FloorEmitter extends AbstractUnaryEmitter<FloorNode> {
 
-        private AbsNodeEmitter() {
+        public static final FloorEmitter INSTANCE = new FloorEmitter();
+
+        private FloorEmitter() {
         }
 
         @Override
-        public void bytecodeGenInstruction(AbsNode node, InstructionAdapter m, BytecodeGen.Context.LocalVarConsumer localVarConsumer, AstNode.ReturnType returnType) {
-            m.invokestatic(
-                    Type.getInternalName(Math.class),
-                    "abs",
-                    Type.getMethodDescriptor(toASMType(returnType), toASMType(returnType)),
-                    false
-            );
+        protected void emitOperation(FloorNode node, BytecodeGen.Unit unit, Type type, Value dst) {
+            unit.emitOperand(node.operand);
+            emitMathUnary(unit, type, dst, "floor");
         }
+
     }
 
-    public static class CeilNodeEmitter extends AbstractGenericUnaryNodeBytecodeEmitter<CeilNode> {
-        public static final CeilNodeEmitter INSTANCE = new CeilNodeEmitter();
+    public static final class LogEmitter extends AbstractUnaryEmitter<LogNode> {
 
-        private CeilNodeEmitter() {
+        public static final LogEmitter INSTANCE = new LogEmitter();
+
+        private LogEmitter() {
         }
 
         @Override
-        public void bytecodeGenInstruction(CeilNode node, InstructionAdapter m, BytecodeGen.Context.LocalVarConsumer localVarConsumer, AstNode.ReturnType returnType) {
-            if (returnType != AstNode.ReturnType.F64) {
-                m.cast(toASMType(returnType), Type.DOUBLE_TYPE);
-            }
-            m.invokestatic(
-                    Type.getInternalName(Math.class),
-                    "ceil",
-                    Type.getMethodDescriptor(Type.DOUBLE_TYPE, Type.DOUBLE_TYPE),
-                    false
-            );
-            if (returnType != AstNode.ReturnType.F64) {
-                m.cast(Type.DOUBLE_TYPE, toASMType(returnType));
-            }
+        protected void emitOperation(LogNode node, BytecodeGen.Unit unit, Type type, Value dst) {
+            unit.emitOperand(node.operand);
+            emitMathUnary(unit, type, dst, "log");
         }
+
     }
 
-    public static class CosNodeEmitter extends AbstractGenericUnaryNodeBytecodeEmitter<CosNode> {
-        public static final CosNodeEmitter INSTANCE = new CosNodeEmitter();
+    public static final class NegateEmitter extends AbstractUnaryEmitter<NegateNode> {
 
-        private CosNodeEmitter() {
+        public static final NegateEmitter INSTANCE = new NegateEmitter();
+
+        private NegateEmitter() {
         }
 
         @Override
-        public void bytecodeGenInstruction(CosNode node, InstructionAdapter m, BytecodeGen.Context.LocalVarConsumer localVarConsumer, AstNode.ReturnType returnType) {
-            if (returnType != AstNode.ReturnType.F64) {
-                m.cast(toASMType(returnType), Type.DOUBLE_TYPE);
-            }
-            m.invokestatic(
-                    Type.getInternalName(Math.class),
-                    "cos",
-                    Type.getMethodDescriptor(Type.DOUBLE_TYPE, Type.DOUBLE_TYPE),
-                    false
-            );
-            if (returnType != AstNode.ReturnType.F64) {
-                m.cast(Type.DOUBLE_TYPE, toASMType(returnType));
-            }
+        protected void emitOperation(NegateNode node, BytecodeGen.Unit unit, Type type, Value dst) {
+            InstructionAdapter m = unit.instructionAdapter();
+            unit.emitOperand(node.operand);
+            m.neg(type);
+            dst.store(m, type);
         }
+
     }
 
-    public static class CubeNodeEmitter extends AbstractGenericUnaryNodeBytecodeEmitter<CubeNode> {
-        public static final CubeNodeEmitter INSTANCE = new CubeNodeEmitter();
+    public static final class NegMulF32Emitter extends AbstractUnaryEmitter<NegMulF32Node> {
 
-        private CubeNodeEmitter() {
+        public static final NegMulF32Emitter INSTANCE = new NegMulF32Emitter();
+
+        private NegMulF32Emitter() {
         }
 
         @Override
-        public void bytecodeGenInstruction(CubeNode node, InstructionAdapter m, BytecodeGen.Context.LocalVarConsumer localVarConsumer, AstNode.ReturnType returnType) {
-            switch (returnType) {
-                case F64 -> {
-                    m.dup2();
-                    m.dup2();
-                    m.mul(Type.DOUBLE_TYPE);
-                    m.mul(Type.DOUBLE_TYPE);
-                }
-                case F32 -> {
-                    m.dup();
-                    m.dup();
-                    m.mul(Type.FLOAT_TYPE);
-                    m.mul(Type.FLOAT_TYPE);
-                }
-            }
-        }
-    }
-
-    public static class FloorNodeEmitter extends AbstractGenericUnaryNodeBytecodeEmitter<FloorNode> {
-        public static final FloorNodeEmitter INSTANCE = new FloorNodeEmitter();
-
-        private FloorNodeEmitter() {
-        }
-
-        @Override
-        public void bytecodeGenInstruction(FloorNode node, InstructionAdapter m, BytecodeGen.Context.LocalVarConsumer localVarConsumer, AstNode.ReturnType returnType) {
-            if (returnType != AstNode.ReturnType.F64) {
-                m.cast(toASMType(returnType), Type.DOUBLE_TYPE);
-            }
-            m.invokestatic(
-                    Type.getInternalName(Math.class),
-                    "floor",
-                    Type.getMethodDescriptor(Type.DOUBLE_TYPE, Type.DOUBLE_TYPE),
-                    false
-            );
-            if (returnType != AstNode.ReturnType.F64) {
-                m.cast(Type.DOUBLE_TYPE, toASMType(returnType));
-            }
-        }
-    }
-
-    public static class LogNodeEmitter extends AbstractGenericUnaryNodeBytecodeEmitter<LogNode> {
-        public static final LogNodeEmitter INSTANCE = new LogNodeEmitter();
-
-        private LogNodeEmitter() {
-        }
-
-        @Override
-        public void bytecodeGenInstruction(LogNode node, InstructionAdapter m, BytecodeGen.Context.LocalVarConsumer localVarConsumer, AstNode.ReturnType returnType) {
-            if (returnType != AstNode.ReturnType.F64) {
-                m.cast(toASMType(returnType), Type.DOUBLE_TYPE);
-            }
-            m.invokestatic(
-                    Type.getInternalName(Math.class),
-                    "log",
-                    Type.getMethodDescriptor(Type.DOUBLE_TYPE, Type.DOUBLE_TYPE),
-                    false
-            );
-            if (returnType != AstNode.ReturnType.F64) {
-                m.cast(Type.DOUBLE_TYPE, toASMType(returnType));
-            }
-        }
-    }
-
-    public static class NegateNodeEmitter extends AbstractGenericUnaryNodeBytecodeEmitter<NegateNode> {
-        public static final NegateNodeEmitter INSTANCE = new NegateNodeEmitter();
-
-        private NegateNodeEmitter() {
-        }
-
-        @Override
-        public void bytecodeGenInstruction(NegateNode node, InstructionAdapter m, BytecodeGen.Context.LocalVarConsumer localVarConsumer, AstNode.ReturnType returnType) {
-            m.neg(toASMType(returnType));
-        }
-    }
-
-    public static class NegMulF32NodeEmitter extends AbstractGenericUnaryNodeBytecodeEmitter<NegMulF32Node> {
-        public static final NegMulF32NodeEmitter INSTANCE = new NegMulF32NodeEmitter();
-
-        private NegMulF32NodeEmitter() {
-        }
-
-        @Override
-        public void bytecodeGenInstruction(NegMulF32Node node, InstructionAdapter m, BytecodeGen.Context.LocalVarConsumer localVarConsumer, AstNode.ReturnType returnType) {
-            int v = localVarConsumer.createLocalVariable("v", Type.FLOAT_TYPE.getDescriptor());
-            m.store(v, Type.FLOAT_TYPE);
-
-            Label negMulLabel = new Label();
+        protected void emitOperation(NegMulF32Node node, BytecodeGen.Unit unit, Type type, Value dst) {
+            InstructionAdapter m = unit.instructionAdapter();
+            Value value = unit.emitValue(node.operand);
+            Label keepValue = new Label();
             Label end = new Label();
 
-            m.load(v, Type.FLOAT_TYPE);
+            value.load(m, type);
             m.fconst(0.0F);
-            m.cmpl(Type.FLOAT_TYPE);
-            m.ifle(negMulLabel); // v <= 0.0
-            m.load(v, Type.FLOAT_TYPE);
-            m.goTo(end);
-            m.visitLabel(negMulLabel);
-            m.load(v, Type.FLOAT_TYPE);
+            m.cmpl(type);
+            m.ifgt(keepValue);
+
+            value.load(m, type);
             m.fconst(node.negMul);
-            m.mul(Type.FLOAT_TYPE);
+            m.mul(type);
+            dst.store(m, type);
+            m.goTo(end);
+
+            m.visitLabel(keepValue);
+            value.load(m, type);
+            dst.store(m, type);
             m.visitLabel(end);
         }
+
     }
 
-    public static class NegMulF64NodeEmitter extends AbstractGenericUnaryNodeBytecodeEmitter<NegMulF64Node> {
-        public static final NegMulF64NodeEmitter INSTANCE = new NegMulF64NodeEmitter();
+    public static final class NegMulF64Emitter extends AbstractUnaryEmitter<NegMulF64Node> {
 
-        private NegMulF64NodeEmitter() {
+        public static final NegMulF64Emitter INSTANCE = new NegMulF64Emitter();
+
+        private NegMulF64Emitter() {
         }
 
         @Override
-        public void bytecodeGenInstruction(NegMulF64Node node, InstructionAdapter m, BytecodeGen.Context.LocalVarConsumer localVarConsumer, AstNode.ReturnType returnType) {
-            int v = localVarConsumer.createLocalVariable("v", Type.DOUBLE_TYPE.getDescriptor());
-            m.store(v, Type.DOUBLE_TYPE);
-
-            Label negMulLabel = new Label();
+        protected void emitOperation(NegMulF64Node node, BytecodeGen.Unit unit, Type type, Value dst) {
+            InstructionAdapter m = unit.instructionAdapter();
+            Value value = unit.emitValue(node.operand);
+            Label keepValue = new Label();
             Label end = new Label();
 
-            m.load(v, Type.DOUBLE_TYPE);
-            m.dconst(0.0);
-            m.cmpl(Type.DOUBLE_TYPE);
-            m.ifle(negMulLabel); // v <= 0.0
-            m.load(v, Type.DOUBLE_TYPE);
-            m.goTo(end);
-            m.visitLabel(negMulLabel);
-            m.load(v, Type.DOUBLE_TYPE);
+            value.load(m, type);
+            m.dconst(0.0D);
+            m.cmpl(type);
+            m.ifgt(keepValue);
+
+            value.load(m, type);
             m.dconst(node.negMul);
-            m.mul(Type.DOUBLE_TYPE);
+            m.mul(type);
+            dst.store(m, type);
+            m.goTo(end);
+
+            m.visitLabel(keepValue);
+            value.load(m, type);
+            dst.store(m, type);
             m.visitLabel(end);
         }
+
     }
 
-    public static class RoundHalfUpNodeEmitter extends AbstractGenericUnaryNodeBytecodeEmitter<RoundHalfUpNode> {
-        public static final RoundHalfUpNodeEmitter INSTANCE = new RoundHalfUpNodeEmitter();
+    public static final class RoundHalfUpEmitter extends AbstractUnaryEmitter<RoundHalfUpNode> {
 
-        private RoundHalfUpNodeEmitter() {
+        public static final RoundHalfUpEmitter INSTANCE = new RoundHalfUpEmitter();
+
+        private RoundHalfUpEmitter() {
         }
 
         @Override
-        public void bytecodeGenInstruction(RoundHalfUpNode node, InstructionAdapter m, BytecodeGen.Context.LocalVarConsumer localVarConsumer, AstNode.ReturnType returnType) {
-            m.invokestatic(
-                    Type.getInternalName(Math.class),
-                    "round",
-                    Type.getMethodDescriptor(toASMType(returnType), Type.INT_TYPE),
-                    false
-            );
-            m.cast(Type.INT_TYPE, toASMType(returnType));
+        protected void emitOperation(RoundHalfUpNode node, BytecodeGen.Unit unit, Type type, Value dst) {
+            InstructionAdapter m = unit.instructionAdapter();
+            unit.emitOperand(node.operand);
+            if (type == Type.FLOAT_TYPE) {
+                m.invokestatic(
+                        Type.getInternalName(Math.class),
+                        "round",
+                        Type.getMethodDescriptor(Type.INT_TYPE, Type.FLOAT_TYPE),
+                        false
+                );
+                m.cast(Type.INT_TYPE, Type.FLOAT_TYPE);
+            } else {
+                m.invokestatic(
+                        Type.getInternalName(Math.class),
+                        "round",
+                        Type.getMethodDescriptor(Type.LONG_TYPE, Type.DOUBLE_TYPE),
+                        false
+                );
+                m.cast(Type.LONG_TYPE, Type.DOUBLE_TYPE);
+            }
+            dst.store(m, type);
         }
+
     }
 
-    public static class RoundTowardsZeroNodeEmitter extends AbstractGenericUnaryNodeBytecodeEmitter<RoundTowardsZeroNode> {
-        public static final RoundTowardsZeroNodeEmitter INSTANCE = new RoundTowardsZeroNodeEmitter();
+    public static final class RoundTowardsZeroEmitter extends AbstractUnaryEmitter<RoundTowardsZeroNode> {
 
-        private RoundTowardsZeroNodeEmitter() {
+        public static final RoundTowardsZeroEmitter INSTANCE = new RoundTowardsZeroEmitter();
+
+        private RoundTowardsZeroEmitter() {
         }
 
         @Override
-        public void bytecodeGenInstruction(RoundTowardsZeroNode node, InstructionAdapter m, BytecodeGen.Context.LocalVarConsumer localVarConsumer, AstNode.ReturnType returnType) {
-            Label cmpFail = new Label();
-            Label epilogue = new Label();
+        protected void emitOperation(RoundTowardsZeroNode node, BytecodeGen.Unit unit, Type type, Value dst) {
+            InstructionAdapter m = unit.instructionAdapter();
+            Value value = unit.emitValue(node.operand);
+            Label roundUp = new Label();
+            Label end = new Label();
 
-            Type asmType = toASMType(returnType);
-            if (returnType != AstNode.ReturnType.F64) {
-                m.cast(asmType, Type.DOUBLE_TYPE);
+            value.load(m, type);
+            if (type == Type.FLOAT_TYPE) {
+                m.fconst(0.0F);
+            } else {
+                m.dconst(0.0D);
             }
-            m.dup2();
-            m.dconst(0.0);
-            m.cmpl(Type.DOUBLE_TYPE); // it is probably fine to convert this to a f64 comparison
-            m.ifle(cmpFail);
-            m.invokestatic(
-                    Type.getInternalName(Math.class),
-                    "floor",
-                    Type.getMethodDescriptor(Type.DOUBLE_TYPE, Type.DOUBLE_TYPE),
-                    false
-            );
-            m.goTo(epilogue);
-            m.visitLabel(cmpFail);
-            m.invokestatic(
-                    Type.getInternalName(Math.class),
-                    "ceil",
-                    Type.getMethodDescriptor(Type.DOUBLE_TYPE, Type.DOUBLE_TYPE),
-                    false
-            );
-            m.visitLabel(epilogue);
-            if (returnType != AstNode.ReturnType.F64) {
-                m.cast(Type.DOUBLE_TYPE, asmType);
-            }
+            m.cmpl(type);
+            m.ifle(roundUp);
+
+            value.load(m, type);
+            emitMathUnary(unit, type, dst, "floor");
+            m.goTo(end);
+
+            m.visitLabel(roundUp);
+            value.load(m, type);
+            emitMathUnary(unit, type, dst, "ceil");
+            m.visitLabel(end);
         }
+
     }
 
-    public static class SignumNodeEmitter extends AbstractGenericUnaryNodeBytecodeEmitter<SignumNode> {
-        public static final SignumNodeEmitter INSTANCE = new SignumNodeEmitter();
+    public static final class SignumEmitter extends AbstractUnaryEmitter<SignumNode> {
 
-        private SignumNodeEmitter() {
+        public static final SignumEmitter INSTANCE = new SignumEmitter();
+
+        private SignumEmitter() {
         }
 
         @Override
-        public void bytecodeGenInstruction(SignumNode node, InstructionAdapter m, BytecodeGen.Context.LocalVarConsumer localVarConsumer, AstNode.ReturnType returnType) {
-            m.invokestatic(
-                    Type.getInternalName(Math.class),
-                    "signum",
-                    Type.getMethodDescriptor(toASMType(returnType), toASMType(returnType)),
-                    false
-            );
+        protected void emitOperation(SignumNode node, BytecodeGen.Unit unit, Type type, Value dst) {
+            InstructionAdapter m = unit.instructionAdapter();
+            unit.emitOperand(node.operand);
+            m.invokestatic(Type.getInternalName(Math.class), "signum", Type.getMethodDescriptor(type, type), false);
+            dst.store(m, type);
         }
+
     }
 
-    public static class SinNodeEmitter extends AbstractGenericUnaryNodeBytecodeEmitter<SinNode> {
-        public static final SinNodeEmitter INSTANCE = new SinNodeEmitter();
+    public static final class SinEmitter extends AbstractUnaryEmitter<SinNode> {
 
-        private SinNodeEmitter() {
+        public static final SinEmitter INSTANCE = new SinEmitter();
+
+        private SinEmitter() {
         }
 
         @Override
-        public void bytecodeGenInstruction(SinNode node, InstructionAdapter m, BytecodeGen.Context.LocalVarConsumer localVarConsumer, AstNode.ReturnType returnType) {
-            if (returnType != AstNode.ReturnType.F64) {
-                m.cast(toASMType(returnType), Type.DOUBLE_TYPE);
-            }
-            m.invokestatic(
-                    Type.getInternalName(Math.class),
-                    "sin",
-                    Type.getMethodDescriptor(Type.DOUBLE_TYPE, Type.DOUBLE_TYPE),
-                    false
-            );
-            if (returnType != AstNode.ReturnType.F64) {
-                m.cast(Type.DOUBLE_TYPE, toASMType(returnType));
-            }
+        protected void emitOperation(SinNode node, BytecodeGen.Unit unit, Type type, Value dst) {
+            unit.emitOperand(node.operand);
+            emitMathUnary(unit, type, dst, "sin");
         }
+
     }
 
-    public static class SqrtNodeEmitter extends AbstractGenericUnaryNodeBytecodeEmitter<SqrtNode> {
-        public static final SqrtNodeEmitter INSTANCE = new SqrtNodeEmitter();
+    public static final class SqrtEmitter extends AbstractUnaryEmitter<SqrtNode> {
 
-        private SqrtNodeEmitter() {
+        public static final SqrtEmitter INSTANCE = new SqrtEmitter();
+
+        private SqrtEmitter() {
         }
 
         @Override
-        public void bytecodeGenInstruction(SqrtNode node, InstructionAdapter m, BytecodeGen.Context.LocalVarConsumer localVarConsumer, AstNode.ReturnType returnType) {
-            if (returnType != AstNode.ReturnType.F64) {
-                m.cast(toASMType(returnType), Type.DOUBLE_TYPE);
-            }
-            m.invokestatic(
-                    Type.getInternalName(Math.class),
-                    "sqrt",
-                    Type.getMethodDescriptor(Type.DOUBLE_TYPE, Type.DOUBLE_TYPE),
-                    false
-            );
-            if (returnType != AstNode.ReturnType.F64) {
-                m.cast(Type.DOUBLE_TYPE, toASMType(returnType));
-            }
+        protected void emitOperation(SqrtNode node, BytecodeGen.Unit unit, Type type, Value dst) {
+            unit.emitOperand(node.operand);
+            emitMathUnary(unit, type, dst, "sqrt");
         }
+
     }
 
-    public static class SquareNodeEmitter extends AbstractGenericUnaryNodeBytecodeEmitter<SquareNode> {
-        public static final SquareNodeEmitter INSTANCE = new SquareNodeEmitter();
+    public static final class SquareEmitter extends AbstractUnaryEmitter<SquareNode> {
 
-        private SquareNodeEmitter() {
+        public static final SquareEmitter INSTANCE = new SquareEmitter();
+
+        private SquareEmitter() {
         }
 
         @Override
-        public void bytecodeGenInstruction(SquareNode node, InstructionAdapter m, BytecodeGen.Context.LocalVarConsumer localVarConsumer, AstNode.ReturnType returnType) {
-            switch (returnType) {
-                case F64 -> {
-                    m.dup2();
-                    m.mul(Type.DOUBLE_TYPE);
-                }
-                case F32 -> {
-                    m.dup();
-                    m.mul(Type.FLOAT_TYPE);
-                }
+        protected void emitOperation(SquareNode node, BytecodeGen.Unit unit, Type type, Value dst) {
+            InstructionAdapter m = unit.instructionAdapter();
+            unit.emitOperand(node.operand);
+            if (type == Type.FLOAT_TYPE) {
+                m.dup();
+            } else {
+                m.dup2();
             }
+            m.mul(type);
+            dst.store(m, type);
         }
+
     }
 
-    public static class SqueezeNodeEmitter extends AbstractGenericUnaryNodeBytecodeEmitter<SqueezeNode> {
-        public static final SqueezeNodeEmitter INSTANCE = new SqueezeNodeEmitter();
+    public static final class SqueezeEmitter implements PointwiseBytecodeEmitter<SqueezeNode> {
 
-        private SqueezeNodeEmitter() {
+        public static final SqueezeEmitter INSTANCE = new SqueezeEmitter();
+
+        private SqueezeEmitter() {
         }
 
         @Override
-        public void bytecodeGenInstruction(SqueezeNode node, InstructionAdapter m, BytecodeGen.Context.LocalVarConsumer localVarConsumer, AstNode.ReturnType returnType) {
-            Type asmType = toASMType(returnType);
+        public void emitBytecode(SqueezeNode node, BytecodeGen.Unit unit, Value dst, BytecodeGen.UnitKind mode) {
+            Type type = BytecodeEmitter.toASMType(node.getReturnType());
+            Value value = unit.emitValue(node.operand);
+            InstructionAdapter m = unit.instructionAdapter();
 
-            switch (returnType) {
-                case F64 -> {
-                    m.dconst(-1.0); // min
-                    m.invokestatic(
-                            Type.getInternalName(Math.class),
-                            "max",
-                            Type.getMethodDescriptor(Type.DOUBLE_TYPE, Type.DOUBLE_TYPE, Type.DOUBLE_TYPE),
-                            false
-                    );
-                    m.dconst(1.0); // max
-                    m.invokestatic(
-                            Type.getInternalName(Math.class),
-                            "min",
-                            Type.getMethodDescriptor(Type.DOUBLE_TYPE, Type.DOUBLE_TYPE, Type.DOUBLE_TYPE),
-                            false
-                    );
-                }
-                case F32 -> {
-                    m.fconst(-1.0F); // min
-                    m.invokestatic(
-                            Type.getInternalName(Math.class),
-                            "max",
-                            Type.getMethodDescriptor(Type.FLOAT_TYPE, Type.FLOAT_TYPE, Type.FLOAT_TYPE),
-                            false
-                    );
-                    m.fconst(1.0F); // max
-                    m.invokestatic(
-                            Type.getInternalName(Math.class),
-                            "min",
-                            Type.getMethodDescriptor(Type.FLOAT_TYPE, Type.FLOAT_TYPE, Type.FLOAT_TYPE),
-                            false
-                    );
-                }
+            int clamped = unit.allocateLocal("clamped", type);
+            Label notLessThanMin = new Label();
+            Label kept = new Label();
+            Label clampedEnd = new Label();
+            value.load(m, type);
+            pushMinusOne(m, type);
+            m.cmpg(type);
+            m.ifge(notLessThanMin);
+            pushMinusOne(m, type);
+            m.goTo(clampedEnd);
+            m.visitLabel(notLessThanMin);
+            value.load(m, type);
+            pushOne(m, type);
+            m.cmpl(type);
+            m.ifle(kept);
+            pushOne(m, type);
+            m.goTo(clampedEnd);
+            m.visitLabel(kept);
+            value.load(m, type);
+            m.visitLabel(clampedEnd);
+            m.store(clamped, type);
+
+            m.load(clamped, type);
+            if (type == Type.FLOAT_TYPE) {
+                m.fconst(2.0F);
+            } else {
+                m.dconst(2.0D);
             }
+            m.div(type);
 
-            int v = localVarConsumer.createLocalVariable("v", asmType.getDescriptor());
-            m.store(v, asmType);
-
-            switch (returnType) {
-                case F64 -> {
-                    m.load(v, Type.DOUBLE_TYPE);
-                    m.dconst(2.0);
-                    m.div(Type.DOUBLE_TYPE);
-
-                    m.load(v, Type.DOUBLE_TYPE);
-                    m.dup2();
-                    m.dup2();
-                    m.mul(Type.DOUBLE_TYPE);
-                    m.mul(Type.DOUBLE_TYPE);
-                    m.dconst(24.0);
-                    m.div(Type.DOUBLE_TYPE);
-
-                    m.sub(Type.DOUBLE_TYPE);
-                }
-                case F32 -> {
-                    m.load(v, Type.FLOAT_TYPE);
-                    m.fconst(2.0F);
-                    m.div(Type.FLOAT_TYPE);
-
-                    m.load(v, Type.FLOAT_TYPE);
-                    m.dup();
-                    m.dup();
-                    m.mul(Type.FLOAT_TYPE);
-                    m.mul(Type.FLOAT_TYPE);
-                    m.fconst(24.0F);
-                    m.div(Type.FLOAT_TYPE);
-
-                    m.sub(Type.FLOAT_TYPE);
-                }
+            m.load(clamped, type);
+            if (type == Type.FLOAT_TYPE) {
+                m.dup();
+                m.dup();
+            } else {
+                m.dup2();
+                m.dup2();
             }
+            m.mul(type);
+            m.mul(type);
+            if (type == Type.FLOAT_TYPE) {
+                m.fconst(24.0F);
+            } else {
+                m.dconst(24.0D);
+            }
+            m.div(type);
+
+            m.sub(type);
+            dst.store(m, type);
+        }
+
+    }
+
+    private static void pushMinusOne(InstructionAdapter m, Type type) {
+        if (type == Type.FLOAT_TYPE) {
+            m.fconst(-1.0F);
+        } else {
+            m.dconst(-1.0D);
         }
     }
 
-    public static void register(CodeGenRegistry<BytecodeEmitter<?>> registry) {
-        registry.registerExactMatch(AbsNode.class, AbsNodeEmitter.INSTANCE);
-        registry.registerExactMatch(CeilNode.class, CeilNodeEmitter.INSTANCE);
-        registry.registerExactMatch(CosNode.class, CosNodeEmitter.INSTANCE);
-        registry.registerExactMatch(CubeNode.class, CubeNodeEmitter.INSTANCE);
-        registry.registerExactMatch(FloorNode.class, FloorNodeEmitter.INSTANCE);
-        registry.registerExactMatch(LogNode.class, LogNodeEmitter.INSTANCE);
-        registry.registerExactMatch(NegateNode.class, NegateNodeEmitter.INSTANCE);
-        registry.registerExactMatch(NegMulF32Node.class, NegMulF32NodeEmitter.INSTANCE);
-        registry.registerExactMatch(NegMulF64Node.class, NegMulF64NodeEmitter.INSTANCE);
-        registry.registerExactMatch(RoundHalfUpNode.class, RoundHalfUpNodeEmitter.INSTANCE);
-        registry.registerExactMatch(RoundTowardsZeroNode.class, RoundTowardsZeroNodeEmitter.INSTANCE);
-        registry.registerExactMatch(SignumNode.class, SignumNodeEmitter.INSTANCE);
-        registry.registerExactMatch(SinNode.class, SinNodeEmitter.INSTANCE);
-        registry.registerExactMatch(SqrtNode.class, SqrtNodeEmitter.INSTANCE);
-        registry.registerExactMatch(SquareNode.class, SquareNodeEmitter.INSTANCE);
-        registry.registerExactMatch(SqueezeNode.class, SqueezeNodeEmitter.INSTANCE);
+    private static void pushOne(InstructionAdapter m, Type type) {
+        if (type == Type.FLOAT_TYPE) {
+            m.fconst(1.0F);
+        } else {
+            m.dconst(1.0D);
+        }
+    }
+
+    public static void register(CodeGenRegistry<BytecodeEmitter<? extends AstNode>> registry) {
+        registry.registerExactMatch(AbsNode.class, AbsEmitter.INSTANCE);
+        registry.registerExactMatch(CeilNode.class, CeilEmitter.INSTANCE);
+        registry.registerExactMatch(CosNode.class, CosEmitter.INSTANCE);
+        registry.registerExactMatch(CubeNode.class, CubeEmitter.INSTANCE);
+        registry.registerExactMatch(FloorNode.class, FloorEmitter.INSTANCE);
+        registry.registerExactMatch(LogNode.class, LogEmitter.INSTANCE);
+        registry.registerExactMatch(NegateNode.class, NegateEmitter.INSTANCE);
+        registry.registerExactMatch(NegMulF32Node.class, NegMulF32Emitter.INSTANCE);
+        registry.registerExactMatch(NegMulF64Node.class, NegMulF64Emitter.INSTANCE);
+        registry.registerExactMatch(RoundHalfUpNode.class, RoundHalfUpEmitter.INSTANCE);
+        registry.registerExactMatch(RoundTowardsZeroNode.class, RoundTowardsZeroEmitter.INSTANCE);
+        registry.registerExactMatch(SignumNode.class, SignumEmitter.INSTANCE);
+        registry.registerExactMatch(SinNode.class, SinEmitter.INSTANCE);
+        registry.registerExactMatch(SqrtNode.class, SqrtEmitter.INSTANCE);
+        registry.registerExactMatch(SquareNode.class, SquareEmitter.INSTANCE);
+        registry.registerExactMatch(SqueezeNode.class, SqueezeEmitter.INSTANCE);
     }
 
 }

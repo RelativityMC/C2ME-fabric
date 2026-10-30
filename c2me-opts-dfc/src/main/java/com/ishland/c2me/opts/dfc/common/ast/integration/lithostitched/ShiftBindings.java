@@ -1,25 +1,22 @@
 /*
- * The MIT License (MIT)
+ * SPDX-License-Identifier: LGPL-3.0-only
+ *
+ * This file is a part of Concurrent Chunk Management Engine,
+ * a mod designed to improve the chunk performance of Minecraft.
  *
  * Copyright (c) 2021-2026 ishland
  *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as
+ * published by the Free Software Foundation, version 3 only.
  *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
- * THE SOFTWARE.
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 package com.ishland.c2me.opts.dfc.common.ast.integration.lithostitched;
@@ -28,8 +25,10 @@ import com.ishland.c2me.opts.dfc.common.ast.AstEmitter;
 import com.ishland.c2me.opts.dfc.common.ast.FrontendRegistry;
 import com.ishland.c2me.opts.dfc.common.ast.McToAst;
 import com.ishland.c2me.opts.dfc.common.ast.binary.AddNode;
+import com.ishland.c2me.opts.dfc.common.ast.conversion.ToF64Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.RepositionNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.CoordinateF64Node;
+import com.ishland.c2me.opts.dfc.common.ast.unary.RoundTowardsZeroNode;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.world.gen.densityfunction.DensityFunction;
 import org.slf4j.Logger;
@@ -43,7 +42,7 @@ public class ShiftBindings {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ShiftBindings.class);
 
-    private static final Class<?> CLASS_ShiftDensityFunction;
+    private static final Class<?> CLASS_ShiftFunction;
     private static final MethodHandle MH_input;
     private static final MethodHandle MH_shiftX;
     private static final MethodHandle MH_shiftY;
@@ -51,7 +50,7 @@ public class ShiftBindings {
     public static final boolean AVAILABLE;
 
     static {
-        Class<?> class_ShiftDensityFunction = null;
+        Class<?> class_ShiftFunction = null;
         MethodHandle mh_input = null;
         MethodHandle mh_shiftX = null;
         MethodHandle mh_shiftY = null;
@@ -60,19 +59,19 @@ public class ShiftBindings {
 
         if (FabricLoader.getInstance().isModLoaded("lithostitched")) {
             try {
-                class_ShiftDensityFunction = Class.forName("dev.worldgen.lithostitched.impl.worldgen.densityfunction.ShiftDensityFunction");
-                mh_input = MethodHandles.lookup().findVirtual(class_ShiftDensityFunction, "input", MethodType.methodType(DensityFunction.class));
-                mh_shiftX = MethodHandles.lookup().findVirtual(class_ShiftDensityFunction, "shiftX", MethodType.methodType(DensityFunction.class));
-                mh_shiftY = MethodHandles.lookup().findVirtual(class_ShiftDensityFunction, "shiftY", MethodType.methodType(DensityFunction.class));
-                mh_shiftZ = MethodHandles.lookup().findVirtual(class_ShiftDensityFunction, "shiftZ", MethodType.methodType(DensityFunction.class));
+                class_ShiftFunction = Class.forName("dev.worldgen.lithostitched.impl.worldgen.densityfunction.ShiftFunction");
+                mh_input = MethodHandles.lookup().findVirtual(class_ShiftFunction, "input", MethodType.methodType(DensityFunction.class));
+                mh_shiftX = MethodHandles.lookup().findVirtual(class_ShiftFunction, "shiftX", MethodType.methodType(DensityFunction.class));
+                mh_shiftY = MethodHandles.lookup().findVirtual(class_ShiftFunction, "shiftY", MethodType.methodType(DensityFunction.class));
+                mh_shiftZ = MethodHandles.lookup().findVirtual(class_ShiftFunction, "shiftZ", MethodType.methodType(DensityFunction.class));
                 available = true;
-                LOGGER.info("Bound to lithostitched dev.worldgen.lithostitched.impl.worldgen.densityfunction.ShiftDensityFunction");
+                LOGGER.info("Bound to lithostitched dev.worldgen.lithostitched.impl.worldgen.densityfunction.ShiftFunction");
             } catch (Throwable t) {
-                LOGGER.warn("Failed to bind to lithostitched dev.worldgen.lithostitched.impl.worldgen.densityfunction.ShiftDensityFunction", t);
+                LOGGER.warn("Failed to bind to lithostitched dev.worldgen.lithostitched.impl.worldgen.densityfunction.ShiftFunction", t);
             }
         }
 
-        CLASS_ShiftDensityFunction = class_ShiftDensityFunction;
+        CLASS_ShiftFunction = class_ShiftFunction;
         MH_input = mh_input;
         MH_shiftX = mh_shiftX;
         MH_shiftY = mh_shiftY;
@@ -83,14 +82,14 @@ public class ShiftBindings {
     public static void register(FrontendRegistry<AstEmitter<? extends DensityFunction>> registry) {
         if (!AVAILABLE) return;
 
-        registry.registerExactMatch((Class<? extends DensityFunction>) CLASS_ShiftDensityFunction, function -> {
+        registry.registerExactMatch((Class<? extends DensityFunction>) CLASS_ShiftFunction, function -> {
             try {
-               return new RepositionNode(
-                       McToAst.toAst((DensityFunction) MH_input.invoke(function)),
-                       new AddNode(CoordinateF64Node.AXIS_X, McToAst.toAst((DensityFunction) MH_shiftX.invoke(function))),
-                       new AddNode(CoordinateF64Node.AXIS_Y, McToAst.toAst((DensityFunction) MH_shiftY.invoke(function))),
-                       new AddNode(CoordinateF64Node.AXIS_Z, McToAst.toAst((DensityFunction) MH_shiftZ.invoke(function)))
-               );
+                return new RepositionNode(
+                        McToAst.toAst((DensityFunction) MH_input.invoke(function)),
+                        new AddNode(CoordinateF64Node.AXIS_X, new RoundTowardsZeroNode(new ToF64Node(McToAst.toAst((DensityFunction) MH_shiftX.invoke(function))))),
+                        new AddNode(CoordinateF64Node.AXIS_Y, new RoundTowardsZeroNode(new ToF64Node(McToAst.toAst((DensityFunction) MH_shiftY.invoke(function))))),
+                        new AddNode(CoordinateF64Node.AXIS_Z, new RoundTowardsZeroNode(new ToF64Node(McToAst.toAst((DensityFunction) MH_shiftZ.invoke(function)))))
+                );
             } catch (Throwable e) {
                 throw new RuntimeException(e);
             }

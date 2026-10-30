@@ -91,7 +91,7 @@ public class FNLBindings {
                 Class<?> class_FNL$CellularDistanceFunction = Class.forName("dev.worldgen.lithostitched.api.worldgen.densityfunction.fastnoise.FNL$CellularDistanceFunction");
                 Class<?> class_FNL$CellularReturnType = Class.forName("dev.worldgen.lithostitched.api.worldgen.densityfunction.fastnoise.FNL$CellularReturnType");
                 Class<?> class_FNL$DomainWarpType = Class.forName("dev.worldgen.lithostitched.api.worldgen.densityfunction.fastnoise.FNL$DomainWarpType");
-                mh_sample = MethodHandles.lookup().findVirtual(class_FastNoiseConfig, "sample", MethodType.methodType(double.class, double.class, double.class, double.class));
+                mh_sample = MethodHandles.lookup().findVirtual(class_FastNoiseConfig, "get", MethodType.methodType(float.class, double.class, double.class, double.class));
                 mh_fnl = MethodHandles.privateLookupIn(class_FastNoiseConfig, MethodHandles.lookup()).findGetter(class_FastNoiseConfig, "fnl", class_FNL);
                 mh_GetNoise = MethodHandles.lookup().findVirtual(class_FNL, "GetNoise", MethodType.methodType(float.class, double.class, double.class, double.class));
                 mh_mSeed = MethodHandles.privateLookupIn(class_FNL, MethodHandles.lookup()).findGetter(class_FNL, "mSeed", int.class);
@@ -142,9 +142,9 @@ public class FNLBindings {
         AVAILABLE = available;
     }
 
-    public static double call_FastNoiseConfig$sample(Object config, double x, double y, double z) {
+    public static float call_FastNoiseConfig$sample(Object config, double x, double y, double z) {
         try {
-            return (double) MH_sample.invoke(config, x, y, z);
+            return (float) MH_sample.invoke(config, x, y, z);
         } catch (Throwable t) {
             throw new RuntimeException(t);
         }

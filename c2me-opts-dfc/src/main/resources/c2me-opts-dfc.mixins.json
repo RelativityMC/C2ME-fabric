@@ -4,18 +4,8 @@
   "package": "com.ishland.c2me.opts.dfc.mixin",
   "plugin": "com.ishland.c2me.base.common.ModuleMixinPlugin",
   "mixins": [
-    "MixinChunkNoiseSampler",
-    "MixinChunkNoiseSampler1",
-    "MixinChunkNoiseSamplerCache2D",
-    "MixinChunkNoiseSamplerCacheOnce",
-    "MixinChunkNoiseSamplerCellCache",
-    "MixinChunkNoiseSamplerDensityInterpolator",
-    "MixinChunkNoiseSamplerFlatCache",
-    "MixinDensityFunctionVisitorWrapper",
-    "MixinDFTWrapping",
     "MixinNoiseConfig",
-    "MixinNoiseRouter",
-    "MixinSplineImplementation"
+    "MixinSamplerCache"
   ],
   "mixinextras": {
     "minVersion": "0.5.0-beta.5"
