@@ -254,7 +254,7 @@ public class McToAst {
         });
         REGISTRY.registerExactMatch(IntervalSelectDensityFunction.class, f -> new IntervalSelectF32Node(toAst(f.input()), f.thresholds().toFloatArray(), f.functions().stream().map(McToAst::toAst).toArray(AstNode[]::new)));
         REGISTRY.registerExactMatch(SplineDensityFunction.class, f -> new Multi2SingleNode(toAst(f.spline())));
-        REGISTRY.registerExactMatch(FindTopSurfaceDensityFunction.class, f -> new FindTopSurfaceNode(toAst(f.density()), toAst(f.upperBound()), new ConstantF32Node(f.lowerBound()), f.cellHeight()));
+        REGISTRY.registerExactMatch(FindTopSurfaceDensityFunction.class, f -> new FindTopSurfaceNode(toAst(f.density()), MaskNode.mask(toAst(f.upperBound()), Axis.Y, 0), MaskNode.mask(new ConstantF32Node(f.lowerBound()), Axis.Y, 0), f.cellHeight()));
         REGISTRY.registerExactMatch(LerpDensityFunction.class, f -> new LerpNode(toAst(f.alpha()), toAst(f.first()), toAst(f.second())));
         REGISTRY.registerExactMatch(SliceDensityFunction.class, f ->
                 MaskNode.mask(toAst(f.input()), Axis.fromVanilla(f.axis()), f.coordinate()));

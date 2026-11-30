@@ -41,6 +41,8 @@ public class FindTopSurfaceNode implements AstNode {
         this.lowerBound = Objects.requireNonNull(lowerBound);
         this.cellHeight = cellHeight;
         assertType();
+        Assertions.assertTrue((this.upperBound.getVariantAxes() & VariantAxes.AXIS_Y) == 0, "upperBound must not vary on Y: %s", this.upperBound);
+        Assertions.assertTrue((this.lowerBound.getVariantAxes() & VariantAxes.AXIS_Y) == 0, "lowerBound must not vary on Y: %s", this.lowerBound);
         this.returnType = this.density.getReturnType();
     }
 
@@ -116,6 +118,6 @@ public class FindTopSurfaceNode implements AstNode {
 
     @Override
     public @VariantAxes int getVariantAxes() {
-        return (this.density.getVariantAxes() & ~VariantAxes.AXIS_Y) | this.upperBound.getVariantAxes() | this.lowerBound.getVariantAxes();
+        return (this.density.getVariantAxes() | this.upperBound.getVariantAxes() | this.lowerBound.getVariantAxes()) & ~VariantAxes.AXIS_Y;
     }
 }
