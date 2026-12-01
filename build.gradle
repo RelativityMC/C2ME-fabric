@@ -125,6 +125,16 @@ allprojects {
     configurations.all {
         resolutionStrategy.dependencySubstitution {
             substitute module("org.lwjgl:lwjgl-freetype:3.4.3-mojang-2.15.0") using module("org.lwjgl:lwjgl-freetype:3.4.3")
+            substitute module("org.lwjgl:lwjgl-jemalloc:3.4.3-mojang") using module("org.lwjgl:lwjgl-jemalloc:3.4.3")
+            substitute module("org.lwjgl:lwjgl-openal:3.4.3-mojang") using module("org.lwjgl:lwjgl-openal:3.4.3")
+            substitute module("org.lwjgl:lwjgl-opengl:3.4.3-mojang") using module("org.lwjgl:lwjgl-opengl:3.4.3")
+            substitute module("org.lwjgl:lwjgl-sdl:3.4.3-mojang") using module("org.lwjgl:lwjgl-sdl:3.4.3")
+            substitute module("org.lwjgl:lwjgl-shaderc:3.4.3-mojang") using module("org.lwjgl:lwjgl-shaderc:3.4.3")
+            substitute module("org.lwjgl:lwjgl-spvc:3.4.3-mojang") using module("org.lwjgl:lwjgl-spvc:3.4.3")
+            substitute module("org.lwjgl:lwjgl-stb:3.4.3-mojang") using module("org.lwjgl:lwjgl-stb:3.4.3")
+            substitute module("org.lwjgl:lwjgl-vma:3.4.3-mojang") using module("org.lwjgl:lwjgl-vma:3.4.3")
+            substitute module("org.lwjgl:lwjgl-vulkan:3.4.3-mojang") using module("org.lwjgl:lwjgl-vulkan:3.4.3")
+            substitute module("org.lwjgl:lwjgl:3.4.3-mojang") using module("org.lwjgl:lwjgl:3.4.3")
         }
     }
 }
@@ -163,6 +173,9 @@ configure (allprojects - project(":tests")) {
         useIntermediateMappings = true
 
         uncompressNestedJars = true
+
+        libraryProcessors.empty()
+        libraryProcessors.add(net.fabricmc.loom.configuration.providers.minecraft.library.LibraryProcessorManager.DEFAULT_LIBRARY_PROCESSORS.get(0))
 
         def file = project(":c2me-base").file("src/main/resources/c2me-base.accesswidener")
         accessWidenerPath = file

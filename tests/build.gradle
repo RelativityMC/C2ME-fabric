@@ -30,6 +30,9 @@ allprojects {
             it.intermediaryUrl = 'https://repo.codemc.io/repository/relativitymc/org/relativitymc/intermediary/%1$s/intermediary-%1$s-v2.jar' // placeholder
             it.intermediaryNotation = "org.relativitymc:intermediary:${minecraft_version}:v2"
         }
+        useIntermediateMappings = true
+        libraryProcessors.empty()
+        libraryProcessors.add(net.fabricmc.loom.configuration.providers.minecraft.library.LibraryProcessorManager.DEFAULT_LIBRARY_PROCESSORS.get(0))
     }
     afterEvaluate {
         migrateMappings.configure {
