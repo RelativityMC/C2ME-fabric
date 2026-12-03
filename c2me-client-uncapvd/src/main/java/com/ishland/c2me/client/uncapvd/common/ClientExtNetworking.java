@@ -41,12 +41,12 @@ public class ClientExtNetworking {
             return;
         }
         if (catchExceptions(() -> ClientPlayNetworking.canSend(ExtRenderDistance.ID))) {
-            LOGGER.info("Changing view distance to {} (play stage)", viewDistance);
+            LOGGER.debug("Changing view distance to {} (play stage)", viewDistance);
             ClientPlayNetworking.send(new ExtRenderDistance(viewDistance));
             return;
         }
         if (catchExceptions(() -> ClientConfigurationNetworking.canSend(ExtRenderDistance.ID))) {
-            LOGGER.info("Changing view distance to {} (config stage)", viewDistance);
+            LOGGER.debug("Changing view distance to {} (config stage)", viewDistance);
             ClientConfigurationNetworking.send(new ExtRenderDistance(viewDistance));
             return;
         }
