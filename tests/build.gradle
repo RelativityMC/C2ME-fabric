@@ -31,8 +31,8 @@ allprojects {
             it.intermediaryNotation = "org.relativitymc:intermediary:${minecraft_version}:v2"
         }
         useIntermediateMappings = true
-        libraryProcessors.empty()
-        libraryProcessors.add(net.fabricmc.loom.configuration.providers.minecraft.library.LibraryProcessorManager.DEFAULT_LIBRARY_PROCESSORS.get(0))
+//        libraryProcessors.empty()
+//        libraryProcessors.add(net.fabricmc.loom.configuration.providers.minecraft.library.LibraryProcessorManager.DEFAULT_LIBRARY_PROCESSORS.get(0))
     }
     afterEvaluate {
         migrateMappings.configure {
