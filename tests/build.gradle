@@ -33,6 +33,7 @@ allprojects {
         useIntermediateMappings = true
 //        libraryProcessors.empty()
 //        libraryProcessors.add(net.fabricmc.loom.configuration.providers.minecraft.library.LibraryProcessorManager.DEFAULT_LIBRARY_PROCESSORS.get(0))
+        libraryProcessors.add(com.ishland.c2me.gradle.ForceUpstreamLWJGLProcessor.FACTORY)
     }
     afterEvaluate {
         migrateMappings.configure {
