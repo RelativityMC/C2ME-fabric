@@ -63,7 +63,7 @@ public class EndIslandsBenchmark extends Base_x86_64 {
                     float h = (float)(k - m * 2);
                     float q = (float)(l - n * 2);
                     float r = 100.0F - MathHelper.sqrt(h * h + q * q) * g;
-                    r = MathHelper.clamp(r, -100.0F, 80.0F);
+                    r = Math.clamp(r, -100.0F, 80.0F);
                     f = Math.max(f, r);
                 }
             }

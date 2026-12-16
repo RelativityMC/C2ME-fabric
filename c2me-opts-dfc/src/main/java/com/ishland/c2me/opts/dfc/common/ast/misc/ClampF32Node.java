@@ -41,7 +41,7 @@ public class ClampF32Node implements AstNode {
     }
 
     public static float computeF32(float value, float min, float max) {
-        return value < min ? min : Math.min(value, max);
+        return Math.clamp(value, min, max);
     }
 
     @Override

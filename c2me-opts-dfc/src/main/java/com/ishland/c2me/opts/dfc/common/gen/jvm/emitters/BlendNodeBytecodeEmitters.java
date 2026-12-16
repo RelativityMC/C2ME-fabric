@@ -22,16 +22,16 @@
 package com.ishland.c2me.opts.dfc.common.gen.jvm.emitters;
 
 import com.ishland.c2me.opts.dfc.common.ast.AstNode;
+import com.ishland.c2me.opts.dfc.common.ast.meta.Axis;
 import com.ishland.c2me.opts.dfc.common.ast.misc.BlendAlphaF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.BlendDensityF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.BlendOffsetF32Node;
-import com.ishland.c2me.opts.dfc.common.ast.meta.Axis;
 import com.ishland.c2me.opts.dfc.common.gen.CodeGenRegistry;
 import com.ishland.c2me.opts.dfc.common.gen.jvm.BoundaryBytecodeEmitter;
 import com.ishland.c2me.opts.dfc.common.gen.jvm.BytecodeEmitter;
 import com.ishland.c2me.opts.dfc.common.gen.jvm.BytecodeGen;
-import com.ishland.c2me.opts.dfc.common.gen.jvm.Value;
 import com.ishland.c2me.opts.dfc.common.gen.jvm.InvocationShim;
+import com.ishland.c2me.opts.dfc.common.gen.jvm.Value;
 import net.minecraft.world.gen.sampler.Sampler;
 import net.minecraft.world.gen.sampler.SamplingContext;
 import org.objectweb.asm.Type;

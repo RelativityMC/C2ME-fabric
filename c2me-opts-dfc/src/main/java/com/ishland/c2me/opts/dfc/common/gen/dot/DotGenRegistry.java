@@ -27,14 +27,6 @@ import com.ishland.c2me.opts.dfc.common.ast.conversion.ToF64Node;
 import com.ishland.c2me.opts.dfc.common.ast.integration.lithostitched.misc.GenericFastNoiseF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.integration.lithostitched.misc.MixNode;
 import com.ishland.c2me.opts.dfc.common.ast.integration.lithostitched.misc.SelectF64Node;
-import com.ishland.c2me.opts.dfc.common.ast.misc.CoordinateF32Node;
-import com.ishland.c2me.opts.dfc.common.ast.misc.GradientF32Node;
-import com.ishland.c2me.opts.dfc.common.ast.misc.GradientF64Node;
-import com.ishland.c2me.opts.dfc.common.ast.misc.IntervalSelectF64Node;
-import com.ishland.c2me.opts.dfc.common.ast.misc.LerpNode;
-import com.ishland.c2me.opts.dfc.common.ast.misc.RangeChoiceF64Node;
-import com.ishland.c2me.opts.dfc.common.ast.misc.MaskNode;
-import com.ishland.c2me.opts.dfc.common.ast.misc.RepositionNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.BeardifierNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.BlendAlphaF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.BlendDensityF32Node;
@@ -43,16 +35,25 @@ import com.ishland.c2me.opts.dfc.common.ast.misc.CacheF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.ClampF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.ConstantF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.ConstantF64Node;
+import com.ishland.c2me.opts.dfc.common.ast.misc.CoordinateF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.CoordinateF64Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.DelegateNode;
+import com.ishland.c2me.opts.dfc.common.ast.misc.DomainWarpF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.EndIslandsNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.FindTopSurfaceNode;
-import com.ishland.c2me.opts.dfc.common.ast.misc.InterpolatedF32Node;
+import com.ishland.c2me.opts.dfc.common.ast.misc.GenericShiftedF32NoiseNode;
+import com.ishland.c2me.opts.dfc.common.ast.misc.GradientF32Node;
+import com.ishland.c2me.opts.dfc.common.ast.misc.GradientF64Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.IntervalSelectF32Node;
+import com.ishland.c2me.opts.dfc.common.ast.misc.IntervalSelectF64Node;
+import com.ishland.c2me.opts.dfc.common.ast.misc.LerpNode;
+import com.ishland.c2me.opts.dfc.common.ast.misc.MaskNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.Multi2SingleNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.RangeChoiceF32Node;
+import com.ishland.c2me.opts.dfc.common.ast.misc.RangeChoiceF64Node;
+import com.ishland.c2me.opts.dfc.common.ast.misc.RepositionNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.RoundingDFNode;
-import com.ishland.c2me.opts.dfc.common.ast.misc.GenericShiftedF32NoiseNode;
+import com.ishland.c2me.opts.dfc.common.ast.misc.UpscaleF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.spline.SplineNormalNode;
 import com.ishland.c2me.opts.dfc.common.gen.CodeGenRegistry;
 import com.ishland.c2me.opts.dfc.common.gen.dot.emitters.BinaryNodeDotEmitters;
@@ -103,12 +104,25 @@ public class DotGenRegistry {
                                 .build()
         );
         REGISTRY.registerExactMatch(
-                InterpolatedF32Node.class,
-                (DotEmitter<InterpolatedF32Node>) (node, context, builder) ->
+                UpscaleF32Node.class,
+                (DotEmitter<UpscaleF32Node>) (node, context, builder) ->
                         builder
                                 .folderShape()
-                                .label("InterpolatedF32\\ncellSizeXz=" + node.getCellSizeXz() + ",cellSizeY=" + node.getCellSizeY())
+                                .label("UpscaleF32\\nmode=[" + node.getModeX().name() + "," + node.getModeY().name() + "," + node.getModeZ().name()
+                                        + "]\\ncellSize=[" + node.getCellSizeX() + "," + node.getCellSizeY() + "," + node.getCellSizeZ() + "]")
                                 .edge(context.generate(node.getDelegate())).label("delegate").finish()
+                                .build()
+        );
+        REGISTRY.registerExactMatch(
+                DomainWarpF32Node.class,
+                (DotEmitter<DomainWarpF32Node>) (node, context, builder) ->
+                        builder
+                                .hexagonShape()
+                                .label("DomainWarp")
+                                .edge(context.generate(node.input)).label("input").finish()
+                                .edge(context.generate(node.offsetX)).label("offsetX").finish()
+                                .edge(context.generate(node.offsetY)).label("offsetY").finish()
+                                .edge(context.generate(node.offsetZ)).label("offsetZ").finish()
                                 .build()
         );
         REGISTRY.registerExactMatch(

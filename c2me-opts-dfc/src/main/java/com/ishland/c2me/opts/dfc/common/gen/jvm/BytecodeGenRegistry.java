@@ -30,7 +30,7 @@ import com.ishland.c2me.opts.dfc.common.gen.jvm.emitters.BlendNodeBytecodeEmitte
 import com.ishland.c2me.opts.dfc.common.gen.jvm.emitters.CacheNodeBytecodeEmitter;
 import com.ishland.c2me.opts.dfc.common.gen.jvm.emitters.ConversionNodeBytecodeEmitters;
 import com.ishland.c2me.opts.dfc.common.gen.jvm.emitters.DelegateNodeBytecodeEmitter;
-import com.ishland.c2me.opts.dfc.common.gen.jvm.emitters.InterpolatedNodeBytecodeEmitter;
+import com.ishland.c2me.opts.dfc.common.gen.jvm.emitters.DomainWarpNodeBytecodeEmitter;
 import com.ishland.c2me.opts.dfc.common.gen.jvm.emitters.LithostitchedNodeBytecodeEmitters;
 import com.ishland.c2me.opts.dfc.common.gen.jvm.emitters.MaskNodeBytecodeEmitter;
 import com.ishland.c2me.opts.dfc.common.gen.jvm.emitters.MiscNodeBytecodeEmitters;
@@ -39,7 +39,7 @@ import com.ishland.c2me.opts.dfc.common.gen.jvm.emitters.RepositionNodeBytecodeE
 import com.ishland.c2me.opts.dfc.common.gen.jvm.emitters.SplineNodeBytecodeEmitters;
 import com.ishland.c2me.opts.dfc.common.gen.jvm.emitters.SplitNodeBytecodeEmitter;
 import com.ishland.c2me.opts.dfc.common.gen.jvm.emitters.UnaryNodeBytecodeEmitters;
-
+import com.ishland.c2me.opts.dfc.common.gen.jvm.emitters.UpscaleNodeBytecodeEmitter;
 
 public final class BytecodeGenRegistry {
 
@@ -56,7 +56,8 @@ public final class BytecodeGenRegistry {
         LithostitchedNodeBytecodeEmitters.register(REGISTRY);
         DelegateNodeBytecodeEmitter.register(REGISTRY);
         CacheNodeBytecodeEmitter.register(REGISTRY);
-        InterpolatedNodeBytecodeEmitter.register(REGISTRY);
+        UpscaleNodeBytecodeEmitter.register(REGISTRY);
+        DomainWarpNodeBytecodeEmitter.register(REGISTRY);
         REGISTRY.registerExactMatch(MaskNode.class, MaskNodeBytecodeEmitter.INSTANCE);
         REGISTRY.registerExactMatch(RepositionNode.class, RepositionNodeBytecodeEmitter.INSTANCE);
         REGISTRY.registerExactMatch(SplitNode.class, SplitNodeBytecodeEmitter.INSTANCE);

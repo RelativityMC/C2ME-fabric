@@ -40,14 +40,22 @@ import com.ishland.c2me.opts.dfc.common.ast.integration.lithostitched.misc.MixNo
 import com.ishland.c2me.opts.dfc.common.ast.misc.CacheF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.ClampF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.ConstantF32Node;
-import com.ishland.c2me.opts.dfc.common.ast.misc.InterpolatedF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.ConstantF64Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.ConstantNodeLike;
+import com.ishland.c2me.opts.dfc.common.ast.misc.DomainWarpF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.LerpNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.Multi2SingleNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.RepositionNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.RoundingDFNode;
-import com.ishland.c2me.opts.dfc.common.ast.unary.*;
+import com.ishland.c2me.opts.dfc.common.ast.misc.UpscaleF32Node;
+import com.ishland.c2me.opts.dfc.common.ast.unary.AbstractUnaryNode;
+import com.ishland.c2me.opts.dfc.common.ast.unary.CeilNode;
+import com.ishland.c2me.opts.dfc.common.ast.unary.CubeNode;
+import com.ishland.c2me.opts.dfc.common.ast.unary.FloorNode;
+import com.ishland.c2me.opts.dfc.common.ast.unary.RoundHalfUpNode;
+import com.ishland.c2me.opts.dfc.common.ast.unary.RoundTowardsZeroNode;
+import com.ishland.c2me.opts.dfc.common.ast.unary.SqrtNode;
+import com.ishland.c2me.opts.dfc.common.ast.unary.SquareNode;
 import com.ishland.c2me.opts.dfc.common.gen.jvm.util.ZeroUtils;
 import net.minecraft.util.math.MathHelper;
 
@@ -222,13 +230,13 @@ public class FoldConstants implements AstTransformer {
 
                 yield cacheLikeF32Node;
             }
-            case InterpolatedF32Node interpolatedF32Node -> {
-                if (interpolatedF32Node.getDelegate() instanceof ConstantF32Node c &&
+            case UpscaleF32Node upscaleF32Node -> {
+                if (upscaleF32Node.getDelegate() instanceof ConstantF32Node c &&
                         Float.isFinite(c.getValue()) && c.getValue() != 0.0F) {
                     yield c;
                 }
 
-                yield interpolatedF32Node;
+                yield upscaleF32Node;
             }
             case LerpNode lerpNode -> {
                 if (lerpNode.delta instanceof ConstantF64Node c) {
@@ -318,6 +326,13 @@ public class FoldConstants implements AstTransformer {
                 }
 
                 yield repositionNode;
+            }
+            case DomainWarpF32Node domainWarpF32Node -> {
+                if (domainWarpF32Node.input.getVariantAxes() == AstNode.VariantAxes.AXIS_NONE) {
+                    yield domainWarpF32Node.input;
+                }
+
+                yield domainWarpF32Node;
             }
             case Multi2SingleNode multi2SingleNode -> {
                 if (multi2SingleNode.next instanceof ConstantNodeLike) {

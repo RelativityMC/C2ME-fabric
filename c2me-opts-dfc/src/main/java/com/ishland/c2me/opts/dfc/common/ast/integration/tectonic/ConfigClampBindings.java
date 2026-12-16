@@ -81,9 +81,9 @@ public class ConfigClampBindings {
                 DensityFunction min = (DensityFunction) MH_min.invoke(function);
                 DensityFunction max = (DensityFunction) MH_max.invoke(function);
                 return new MaxNode(
-                        new ConstantF32Node(min.getRange().getMax()),
+                        new ConstantF32Node(min.range().getMax()),
                         new MinNode(
-                                new ConstantF32Node(max.getRange().getMin()),
+                                new ConstantF32Node(max.range().getMin()),
                                 McToAst.toAst((DensityFunction) MH_input.invoke(function))
                         )
                 );

@@ -37,11 +37,13 @@ import com.ishland.c2me.opts.dfc.common.ast.misc.NoiseAstNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.NoiseSource;
 import com.ishland.c2me.opts.dfc.common.ast.misc.RangeChoiceF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.RangeChoiceF64Node;
+import com.ishland.c2me.opts.dfc.common.ast.misc.UpscaleF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.opto.OptoPasses;
 import com.ishland.c2me.opts.dfc.common.ast.opto.passes.StripBlending;
 import com.ishland.c2me.opts.dfc.common.ducks.ISamplerCacheExtension;
 import com.ishland.c2me.opts.dfc.common.gen.GenDumper;
-import com.ishland.c2me.opts.dfc.common.gen.jvm.templates.InterpolationTemplateSupport;
+import com.ishland.c2me.opts.dfc.common.gen.jvm.support.UpscaleSupport;
+import com.ishland.c2me.opts.dfc.common.gen.jvm.upscale.UpscaleTemplateSupport;
 import com.ishland.c2me.opts.dfc.common.util.TreeUtils;
 import com.ishland.flowsched.util.Assertions;
 import it.unimi.dsi.fastutil.Pair;
@@ -259,7 +261,7 @@ public final class BytecodeGen {
         private final ReferenceArrayList<RootRecord> roots = new ReferenceArrayList<>();
         private final ReferenceArrayList<PendingRoot> pendingRoots = new ReferenceArrayList<>();
         private final Object2IntOpenHashMap<AstNode> cacheIds = new Object2IntOpenHashMap<>();
-        private final Object2ReferenceOpenHashMap<String, String> interpolationTemplates = new Object2ReferenceOpenHashMap<>();
+        private final Object2ReferenceOpenHashMap<String, String> upscaleTemplates = new Object2ReferenceOpenHashMap<>();
         private final Reference2ReferenceMap<DensityFunction, OptoPasses.AstPair> optoCache = new Reference2ReferenceLinkedOpenHashMap<>();
         private final Reference2IntOpenHashMap<DensityFunction> dfRoots = new Reference2IntOpenHashMap<>();
 
@@ -605,20 +607,33 @@ public final class BytecodeGen {
             return this.className;
         }
 
-        public String interpolationFillMethod(int cellSizeXz, int cellSizeY, int maskedAxes) {
-            return this.interpolationTemplate(cellSizeXz, cellSizeY, maskedAxes) + "fill";
-        }
-
-        private String interpolationTemplate(int cellSizeXz, int cellSizeY, int maskedAxes) {
-            String key = cellSizeXz + "x" + cellSizeY + "/" + maskedAxes;
-            String existing = this.interpolationTemplates.get(key);
+        public String upscaleTemplate(UpscaleF32Node node) {
+            String key = upscaleKey(node);
+            String existing = this.upscaleTemplates.get(key);
             if (existing != null) {
                 return existing;
             }
-            String prefix = "interpolation_t" + this.interpolationTemplates.size() + "_";
-            InterpolationTemplateSupport.copyTo(this.classWriter, this.className, prefix, cellSizeXz, cellSizeY, maskedAxes);
-            this.interpolationTemplates.put(key, prefix);
+            String prefix = "upscale_t" + this.upscaleTemplates.size() + "_";
+            UpscaleTemplateSupport.copyTo(
+                    this.classWriter, this.className, prefix,
+                    new UpscaleTemplateSupport.Spec(
+                            node.getModeX(), node.getModeY(), node.getModeZ(),
+                            node.getCellSizeX(), node.getCellSizeY(), node.getCellSizeZ(),
+                            0, 0, 0, AstNode.VariantAxes.AXIS_ALL & ~node.getVariantAxes(), false, false, false,
+                            this.newStaticField(UpscaleSupport.weights(node.getModeX(), node.getCellSizeX())),
+                            this.newStaticField(UpscaleSupport.weights(node.getModeY(), node.getCellSizeY())),
+                            this.newStaticField(UpscaleSupport.weights(node.getModeZ(), node.getCellSizeZ()))
+                    ),
+                    UpscaleTemplateSupport.MethodSet.SAMPLE
+            );
+            this.upscaleTemplates.put(key, prefix);
             return prefix;
+        }
+
+        private static String upscaleKey(UpscaleF32Node node) {
+            return node.getModeX().name() + "/" + node.getModeY().name() + "/" + node.getModeZ().name()
+                    + "@" + node.getCellSizeX() + "x" + node.getCellSizeY() + "x" + node.getCellSizeZ()
+                    + "/" + (AstNode.VariantAxes.AXIS_ALL & ~node.getVariantAxes());
         }
 
         public CompiledEntry finish() {
@@ -1314,33 +1329,8 @@ public final class BytecodeGen {
             this.m.iconst(0);
             this.m.store(index, Type.INT_TYPE);
 
-            if (invariantZ) {
-                emitXLevel(body, z, x, y, z, index, invariantX, invariantY);
-            } else {
-                this.m.iconst(0);
-                this.m.store(z, Type.INT_TYPE);
-                Label zCond = new Label();
-                Label zEnd = new Label();
-                this.m.visitLabel(zCond);
-                this.m.load(z, Type.INT_TYPE);
-                this.m.load(multiSizeLocal(Axis.Z), Type.INT_TYPE);
-                this.m.ificmpge(zEnd);
-                int blockZ = this.allocateBlockCoord("blockZ", z, multiMinLocal(Axis.Z), multiStepLocal(Axis.Z));
-
-                emitXLevel(body, blockZ, x, y, z, index, invariantX, invariantY);
-
-                advanceSliceIndexZ(!invariantX, !invariantY);
-                this.m.iinc(z, 1);
-                this.m.goTo(zCond);
-                this.m.visitLabel(zEnd);
-            }
-            popScopeFrame();
-        }
-
-        private void emitXLevel(MultiRegionLoopBody body, int blockZ, int x, int y, int z, int index,
-                                boolean invariantX, boolean invariantY) {
             if (invariantX) {
-                emitYLevel(body, blockZ, x, x, y, z, index, invariantY);
+                emitZLevel(body, x, x, y, z, index, invariantZ, invariantY);
             } else {
                 this.m.iconst(0);
                 this.m.store(x, Type.INT_TYPE);
@@ -1352,12 +1342,37 @@ public final class BytecodeGen {
                 this.m.ificmpge(xEnd);
                 int blockX = this.allocateBlockCoord("blockX", x, multiMinLocal(Axis.X), multiStepLocal(Axis.X));
 
-                emitYLevel(body, blockZ, blockX, x, y, z, index, invariantY);
+                emitZLevel(body, blockX, x, y, z, index, invariantZ, invariantY);
 
-                advanceSliceIndexX(!invariantY);
+                advanceSliceIndexX(!invariantZ, !invariantY);
                 this.m.iinc(x, 1);
                 this.m.goTo(xCond);
                 this.m.visitLabel(xEnd);
+            }
+            popScopeFrame();
+        }
+
+        private void emitZLevel(MultiRegionLoopBody body, int blockX, int x, int y, int z, int index,
+                                boolean invariantZ, boolean invariantY) {
+            if (invariantZ) {
+                emitYLevel(body, z, blockX, x, y, z, index, invariantY);
+            } else {
+                this.m.iconst(0);
+                this.m.store(z, Type.INT_TYPE);
+                Label zCond = new Label();
+                Label zEnd = new Label();
+                this.m.visitLabel(zCond);
+                this.m.load(z, Type.INT_TYPE);
+                this.m.load(multiSizeLocal(Axis.Z), Type.INT_TYPE);
+                this.m.ificmpge(zEnd);
+                int blockZ = this.allocateBlockCoord("blockZ", z, multiMinLocal(Axis.Z), multiStepLocal(Axis.Z));
+
+                emitYLevel(body, blockZ, blockX, x, y, z, index, invariantY);
+
+                advanceSliceIndexZ(!invariantY);
+                this.m.iinc(z, 1);
+                this.m.goTo(zCond);
+                this.m.visitLabel(zEnd);
             }
         }
 
@@ -1406,78 +1421,57 @@ public final class BytecodeGen {
             }
         }
 
-        private void advanceSliceIndexX(boolean yLoop) {
-            for (Int2IntMap.Entry entry : this.frame.sliceIndexes.int2IntEntrySet()) {
-                int indexLocal = entry.getIntValue();
-                int maskedAxes = entry.getIntKey();
-                boolean maskedX = (maskedAxes & AstNode.VariantAxes.AXIS_X) != 0;
-                boolean maskedY = (maskedAxes & AstNode.VariantAxes.AXIS_Y) != 0;
-                if (maskedX) {
-                    if (!maskedY && yLoop) {
-                        // re-sweep y since x is masked but not y
-                        emitLoopIndexSub(indexLocal, multiSizeLocal(Axis.Y));
-                    }
-                } else if (maskedY) {
-                    // increment x since nothing is incrementing for this
-                    this.m.iinc(indexLocal, 1);
-                } else if (!yLoop) {
-                    // folded y loop: x advances by the y extent, nothing swept it
-                    emitLoopIndexAdd(indexLocal, multiSizeLocal(Axis.Y));
-                }
-            }
-        }
-
-        private void advanceSliceIndexZ(boolean xLoop, boolean yLoop) {
+        private void advanceSliceIndexX(boolean zLoop, boolean yLoop) {
             for (Int2IntMap.Entry entry : this.frame.sliceIndexes.int2IntEntrySet()) {
                 int indexLocal = entry.getIntValue();
                 int maskedAxes = entry.getIntKey();
                 boolean maskedX = (maskedAxes & AstNode.VariantAxes.AXIS_X) != 0;
                 boolean maskedY = (maskedAxes & AstNode.VariantAxes.AXIS_Y) != 0;
                 boolean maskedZ = (maskedAxes & AstNode.VariantAxes.AXIS_Z) != 0;
-                if (maskedZ) {
-                    if (xLoop) {
-                        if (!maskedX) {
-                            // re-sweep x (and y)
+                if (maskedX) {
+                    if (zLoop) {
+                        if (!maskedZ) {
+                            // undo the z sweep since x is masked but not z
                             if (maskedY) {
-                                emitLoopIndexSub(indexLocal, multiSizeLocal(Axis.X));
+                                emitLoopIndexSub(indexLocal, multiSizeLocal(Axis.Z));
                             } else {
-                                emitLoopIndexSub2(indexLocal, multiSizeLocal(Axis.X), multiSizeLocal(Axis.Y));
+                                emitLoopIndexSub2(indexLocal, multiSizeLocal(Axis.Z), multiSizeLocal(Axis.Y));
                             }
                         }
-                    } else if (!maskedY && yLoop) {
-                        // folded x loop: only the y sweep needs undoing
+                    } else if (yLoop && !maskedY) {
+                        // undo the y sweep of the folded z level
                         emitLoopIndexSub(indexLocal, multiSizeLocal(Axis.Y));
                     }
-                } else if (xLoop) {
-                    if (maskedX) {
-                        // z advances only by the y extent (x contributes nothing)
+                } else if (zLoop) {
+                    if (maskedZ) {
+                        // x advances by the y extent since the z sweep contributed nothing
                         if (maskedY) {
                             this.m.iinc(indexLocal, 1);
                         } else {
                             emitLoopIndexAdd(indexLocal, multiSizeLocal(Axis.Y));
                         }
                     }
-                } else if (maskedX) {
-                    if (maskedY) {
-                        this.m.iinc(indexLocal, 1);
-                    } else if (!yLoop) {
-                        emitLoopIndexAdd(indexLocal, multiSizeLocal(Axis.Y));
-                    }
-                } else {
-                    // folded x loop with an x-varying slice: advance by sizeX * sizeY'
-                    this.m.load(indexLocal, Type.INT_TYPE);
-                    this.m.load(multiSizeLocal(Axis.X), Type.INT_TYPE);
-                    if (maskedY) {
-                        this.m.iconst(1);
-                    } else {
-                        this.m.load(multiSizeLocal(Axis.Y), Type.INT_TYPE);
-                    }
-                    this.m.mul(Type.INT_TYPE);
+                } else if (maskedY || !yLoop) {
+                    // folded z level: x advances by the single y element
+                    this.m.iinc(indexLocal, 1);
+                }
+            }
+        }
+
+        private void advanceSliceIndexZ(boolean yLoop) {
+            for (Int2IntMap.Entry entry : this.frame.sliceIndexes.int2IntEntrySet()) {
+                int indexLocal = entry.getIntValue();
+                int maskedAxes = entry.getIntKey();
+                boolean maskedY = (maskedAxes & AstNode.VariantAxes.AXIS_Y) != 0;
+                boolean maskedZ = (maskedAxes & AstNode.VariantAxes.AXIS_Z) != 0;
+                if (maskedZ) {
                     if (!maskedY && yLoop) {
-                        this.m.load(multiSizeLocal(Axis.Y), Type.INT_TYPE);
-                        this.m.sub(Type.INT_TYPE);
+                        // undo the y sweep since z is masked but not y
+                        emitLoopIndexSub(indexLocal, multiSizeLocal(Axis.Y));
                     }
-                    this.m.store(indexLocal, Type.INT_TYPE);
+                } else if (maskedY || !yLoop) {
+                    // z advances by one y extent
+                    this.m.iinc(indexLocal, 1);
                 }
             }
         }
@@ -1707,34 +1701,6 @@ public final class BytecodeGen {
                 }
             }
             this.m.invokestatic(SHIM_CLASS, "invokeSamplingRegionCreate", SHIM_REGION_CREATE, false);
-        }
-
-        private void emitSliceIndex(int maskedAxes) {
-            if ((maskedAxes & AstNode.VariantAxes.AXIS_Y) != 0) {
-                this.m.iconst(0);
-            } else {
-                this.m.load(multiLoopCellLocal(Axis.Y), Type.INT_TYPE);
-            }
-            if ((maskedAxes & AstNode.VariantAxes.AXIS_X) != 0) {
-                this.m.iconst(0);
-            } else {
-                this.m.load(multiLoopCellLocal(Axis.X), Type.INT_TYPE);
-            }
-            if ((maskedAxes & AstNode.VariantAxes.AXIS_Z) != 0) {
-                this.m.iconst(0);
-            } else {
-                this.m.load(multiLoopCellLocal(Axis.Z), Type.INT_TYPE);
-                if ((maskedAxes & AstNode.VariantAxes.AXIS_X) == 0) {
-                    this.m.load(multiSizeLocal(Axis.X), Type.INT_TYPE);
-                    this.m.mul(Type.INT_TYPE);
-                }
-            }
-            this.m.add(Type.INT_TYPE);
-            if ((maskedAxes & AstNode.VariantAxes.AXIS_Y) == 0) {
-                this.m.load(multiSizeLocal(Axis.Y), Type.INT_TYPE);
-                this.m.mul(Type.INT_TYPE);
-            }
-            this.m.add(Type.INT_TYPE);
         }
 
         public void assertAllowNodeEmit() {

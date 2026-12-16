@@ -36,18 +36,18 @@ public final class SliceSupport {
             return;
         }
 
-        int inputSizeX = inputRegion.sizeX();
         int inputSizeY = inputRegion.sizeY();
+        int inputSizeZ = inputRegion.sizeZ();
         boolean maskedX = (maskedAxes & AstNode.VariantAxes.AXIS_X) != 0;
         boolean maskedY = (maskedAxes & AstNode.VariantAxes.AXIS_Y) != 0;
         boolean maskedZ = (maskedAxes & AstNode.VariantAxes.AXIS_Z) != 0;
         int index = 0;
 
-        for (int zCell = 0; zCell < region.sizeZ(); zCell++) {
-            int inputZ = maskedZ ? 0 : zCell;
+        for (int xCell = 0; xCell < region.sizeX(); xCell++) {
+            int inputX = maskedX ? 0 : xCell;
 
-            for (int xCell = 0; xCell < region.sizeX(); xCell++) {
-                int base = ((maskedX ? 0 : xCell) + inputZ * inputSizeX) * inputSizeY;
+            for (int zCell = 0; zCell < region.sizeZ(); zCell++) {
+                int base = (inputX * inputSizeZ + (maskedZ ? 0 : zCell)) * inputSizeY;
 
                 if (maskedY) {
                     output.fill(index, region.sizeY(), input.get(base));

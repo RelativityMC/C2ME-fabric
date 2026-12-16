@@ -32,7 +32,11 @@ import com.ishland.c2me.opts.dfc.common.ast.binary.MulNode;
 import com.ishland.c2me.opts.dfc.common.ast.binary.PowNode;
 import com.ishland.c2me.opts.dfc.common.ast.conversion.ToF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.conversion.ToF64Node;
-import com.ishland.c2me.opts.dfc.common.ast.integration.lithostitched.*;
+import com.ishland.c2me.opts.dfc.common.ast.integration.lithostitched.CosBindings;
+import com.ishland.c2me.opts.dfc.common.ast.integration.lithostitched.FastNoiseBindings;
+import com.ishland.c2me.opts.dfc.common.ast.integration.lithostitched.MergedBindings;
+import com.ishland.c2me.opts.dfc.common.ast.integration.lithostitched.ShiftBindings;
+import com.ishland.c2me.opts.dfc.common.ast.integration.lithostitched.SinBindings;
 import com.ishland.c2me.opts.dfc.common.ast.integration.tectonic.ConfigClampBindings;
 import com.ishland.c2me.opts.dfc.common.ast.integration.tectonic.ConfigNoiseBindings;
 import com.ishland.c2me.opts.dfc.common.ast.meta.Axis;
@@ -47,10 +51,11 @@ import com.ishland.c2me.opts.dfc.common.ast.misc.ConstantF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.ConstantF64Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.CoordinateF64Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.DelegateNode;
+import com.ishland.c2me.opts.dfc.common.ast.misc.DomainWarpF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.EndIslandsNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.FindTopSurfaceNode;
+import com.ishland.c2me.opts.dfc.common.ast.misc.GenericShiftedF32NoiseNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.GradientF32Node;
-import com.ishland.c2me.opts.dfc.common.ast.misc.InterpolatedF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.IntervalSelectF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.LerpNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.MaskNode;
@@ -58,7 +63,7 @@ import com.ishland.c2me.opts.dfc.common.ast.misc.Multi2SingleNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.NoiseSource;
 import com.ishland.c2me.opts.dfc.common.ast.misc.RangeChoiceF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.RoundingDFNode;
-import com.ishland.c2me.opts.dfc.common.ast.misc.GenericShiftedF32NoiseNode;
+import com.ishland.c2me.opts.dfc.common.ast.misc.UpscaleF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.spline.SplineNormalNode;
 import com.ishland.c2me.opts.dfc.common.ast.unary.AbsNode;
 import com.ishland.c2me.opts.dfc.common.ast.unary.CubeNode;
@@ -69,6 +74,12 @@ import com.ishland.c2me.opts.dfc.common.ast.unary.SignumNode;
 import com.ishland.c2me.opts.dfc.common.ast.unary.SqrtNode;
 import com.ishland.c2me.opts.dfc.common.ast.unary.SquareNode;
 import com.ishland.c2me.opts.dfc.common.ast.unary.SqueezeNode;
+import com.ishland.c2me.opts.dfc.common.gen.jvm.upscale.BSplineUpscaleMode;
+import com.ishland.c2me.opts.dfc.common.gen.jvm.upscale.CosineUpscaleMode;
+import com.ishland.c2me.opts.dfc.common.gen.jvm.upscale.CubicUpscaleMode;
+import com.ishland.c2me.opts.dfc.common.gen.jvm.upscale.LinearUpscaleMode;
+import com.ishland.c2me.opts.dfc.common.gen.jvm.upscale.NearestUpscaleMode;
+import com.ishland.c2me.opts.dfc.common.gen.jvm.upscale.UpscaleMode;
 import net.minecraft.util.math.DistanceMetric;
 import net.minecraft.util.math.Spline;
 import net.minecraft.util.math.noise.BlendedNoiseSampler;
@@ -81,10 +92,10 @@ import net.minecraft.world.gen.densityfunction.ConstantDensityFunction;
 import net.minecraft.world.gen.densityfunction.DensityFunction;
 import net.minecraft.world.gen.densityfunction.DensityFunctionTypes;
 import net.minecraft.world.gen.densityfunction.DistanceToPointDensityFunction;
+import net.minecraft.world.gen.densityfunction.DomainWarpDensityFunction;
 import net.minecraft.world.gen.densityfunction.EndOuterIslandsDensityFunction;
 import net.minecraft.world.gen.densityfunction.FindTopSurfaceDensityFunction;
 import net.minecraft.world.gen.densityfunction.GradientDensityFunction;
-import net.minecraft.world.gen.densityfunction.InterpolatedDensityFunction;
 import net.minecraft.world.gen.densityfunction.IntervalSelectDensityFunction;
 import net.minecraft.world.gen.densityfunction.LerpDensityFunction;
 import net.minecraft.world.gen.densityfunction.NoiseDensityFunction;
@@ -94,7 +105,9 @@ import net.minecraft.world.gen.densityfunction.RangeChoiceDensityFunction;
 import net.minecraft.world.gen.densityfunction.RoundingDensityFunction;
 import net.minecraft.world.gen.densityfunction.SliceDensityFunction;
 import net.minecraft.world.gen.densityfunction.SplineDensityFunction;
+import net.minecraft.world.gen.densityfunction.TracyProfiledFunction;
 import net.minecraft.world.gen.densityfunction.UnaryOperationDensityFunction;
+import net.minecraft.world.gen.densityfunction.UpscaleDensityFunction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -128,16 +141,16 @@ public class McToAst {
                     yield new DivNode(toAst(f.left()), toAst(f.right()));
                 }
                 case MIN -> {
-                    double rightMin = f.right().getRange().getMin();
-                    if (f.left().getRange().getMin() < rightMin) {
+                    double rightMin = f.right().range().getMin();
+                    if (f.left().range().getMin() < rightMin) {
                         yield new MinShortF32Node(toAst(f.left()), toAst(f.right()), (float) rightMin);
                     } else {
                         yield new MinNode(toAst(f.left()), toAst(f.right()));
                     }
                 }
                 case MAX -> {
-                    double rightMax = f.right().getRange().getMax();
-                    if (f.left().getRange().getMax() > rightMax) {
+                    double rightMax = f.right().range().getMax();
+                    if (f.left().range().getMax() > rightMax) {
                         yield new MaxShortF32Node(toAst(f.left()), toAst(f.right()), (float) rightMax);
                     } else {
                         yield new MaxNode(toAst(f.left()), toAst(f.right()));
@@ -150,7 +163,8 @@ public class McToAst {
 
         REGISTRY.registerExactMatch(ClampDensityFunction.class, f -> new ClampF32Node(toAst(f.input()), f.min(), f.max()));
         REGISTRY.registerExactMatch(ConstantDensityFunction.class, f -> new ConstantF32Node(f.value()));
-        REGISTRY.registerExactMatch(DensityFunctionTypes.RegistryEntryHolder.class, f -> toAst(f.function().value()));
+        REGISTRY.registerExactMatch(DensityFunctionTypes.RegistryEntryHolder.class, f -> toAst(f.getEntry().value()));
+        REGISTRY.registerExactMatch(TracyProfiledFunction.class, f -> toAst(f.function()));
         REGISTRY.registerExactMatch(UnaryOperationDensityFunction.class, f -> {
             return switch (f.type()) {
                 case ABS -> new AbsNode(toAst(f.input()));
@@ -169,10 +183,22 @@ public class McToAst {
         REGISTRY.registerExactMatch(RangeChoiceDensityFunction.class, f -> new RangeChoiceF32Node(toAst(f.input()), f.minInclusive(), f.maxExclusive(), toAst(f.whenInRange()), toAst(f.whenOutOfRange())));
 
         REGISTRY.registerExactMatch(CacheDensityFunction.class, f -> new CacheF32Node(toAst(f.input())));
-        REGISTRY.registerExactMatch(InterpolatedDensityFunction.class, f -> new InterpolatedF32Node(toAst(f.input()), f.cellSizeXz(), f.cellSizeY()));
+        REGISTRY.registerExactMatch(UpscaleDensityFunction.class, f -> {
+            AstNode input = toAst(f.input());
+            return new UpscaleF32Node(
+                    input.getReturnType() == AstNode.ReturnType.F32 ? input : new ToF32Node(input),
+                    toMode(f.x().mode()),
+                    toMode(f.y().mode()),
+                    toMode(f.z().mode()),
+                    f.x().cellSize(), f.y().cellSize(), f.z().cellSize()
+            );
+        });
         REGISTRY.registerExactMatch(BlendDensityDensityFunction.class, f -> {
             AstNode input = toAst(f.input());
             return new BlendDensityF32Node(input.getReturnType() == AstNode.ReturnType.F32 ? input : new ToF32Node(input));
+        });
+        REGISTRY.registerExactMatch(DomainWarpDensityFunction.class, f -> {
+            return new DomainWarpF32Node(toAst(f.input()), toAst(f.offsetX()), toAst(f.offsetY()), toAst(f.offsetZ()));
         });
 
         REGISTRY.registerExactMatch(NoiseDensityFunction.class, f -> {
@@ -366,6 +392,16 @@ public class McToAst {
             LOGGER.warn("warn_once: Generating DelegateNode for type: {}", df.getClass().toString());
         }
         return new DelegateNode(df);
+    }
+
+    private static UpscaleMode toMode(UpscaleDensityFunction.Mode mode) {
+        return switch (mode) {
+            case NEAREST_NEIGHBOR -> NearestUpscaleMode.INSTANCE;
+            case INTERPOLATE_LINEAR -> LinearUpscaleMode.INSTANCE;
+            case INTERPOLATE_COSINE -> CosineUpscaleMode.INSTANCE;
+            case INTERPOLATE_CUBIC -> CubicUpscaleMode.INSTANCE;
+            case B_SPLINE_CUBIC -> BSplineUpscaleMode.INSTANCE;
+        };
     }
 
 }

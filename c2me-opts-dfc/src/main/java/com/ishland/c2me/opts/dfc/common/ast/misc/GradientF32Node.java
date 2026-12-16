@@ -25,6 +25,7 @@ import com.ishland.c2me.opts.dfc.common.ast.AstNode;
 import com.ishland.c2me.opts.dfc.common.ast.AstTransformer;
 import com.ishland.c2me.opts.dfc.common.ast.meta.Axis;
 import com.ishland.c2me.opts.dfc.common.ast.meta.Tiling;
+import net.minecraft.world.gen.densityfunction.GradientDensityFunction;
 
 import java.util.Objects;
 
@@ -32,16 +33,16 @@ public class GradientF32Node implements AstNode {
 
     public final Axis axis;
     public final Tiling tiling;
-    public final int fromCoord;
-    public final int toCoord;
+    public final GradientDensityFunction.Coordinate fromCoord;
+    public final GradientDensityFunction.Coordinate toCoord;
     public final float fromValue;
     public final float toValue;
 
-    public GradientF32Node(Axis axis, Tiling tiling, int fromCoord, int toCoord, float fromValue, float toValue) {
+    public GradientF32Node(Axis axis, Tiling tiling, GradientDensityFunction.Coordinate fromCoord, GradientDensityFunction.Coordinate toCoord, float fromValue, float toValue) {
         this.axis = Objects.requireNonNull(axis);
         this.tiling = Objects.requireNonNull(tiling);
-        this.fromCoord = fromCoord;
-        this.toCoord = toCoord;
+        this.fromCoord = Objects.requireNonNull(fromCoord);
+        this.toCoord = Objects.requireNonNull(toCoord);
         this.fromValue = fromValue;
         this.toValue = toValue;
     }
@@ -60,7 +61,7 @@ public class GradientF32Node implements AstNode {
     public boolean equals(Object o) {
         if (o == null || getClass() != o.getClass()) return false;
         GradientF32Node that = (GradientF32Node) o;
-        return fromCoord == that.fromCoord && toCoord == that.toCoord && Float.compare(fromValue, that.fromValue) == 0 && Float.compare(toValue, that.toValue) == 0 && axis == that.axis && tiling == that.tiling;
+        return Objects.equals(fromCoord, that.fromCoord) && Objects.equals(toCoord, that.toCoord) && Float.compare(fromValue, that.fromValue) == 0 && Float.compare(toValue, that.toValue) == 0 && axis == that.axis && tiling == that.tiling;
     }
 
     @Override
@@ -69,8 +70,8 @@ public class GradientF32Node implements AstNode {
         result = 31 * result + this.getClass().hashCode();
         result = 31 * result + axis.hashCode();
         result = 31 * result + tiling.hashCode();
-        result = 31 * result + Integer.hashCode(fromCoord);
-        result = 31 * result + Integer.hashCode(toCoord);
+        result = 31 * result + fromCoord.hashCode();
+        result = 31 * result + toCoord.hashCode();
         result = 31 * result + Float.hashCode(fromValue);
         result = 31 * result + Float.hashCode(toValue);
         return result;

@@ -22,6 +22,8 @@
 package com.ishland.c2me.opts.dfc.common.gen.jvm.emitters;
 
 import com.ishland.c2me.opts.dfc.common.ast.AstNode;
+import com.ishland.c2me.opts.dfc.common.ast.meta.Axis;
+import com.ishland.c2me.opts.dfc.common.ast.meta.Tiling;
 import com.ishland.c2me.opts.dfc.common.ast.misc.ClampF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.ConstantF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.ConstantF64Node;
@@ -37,14 +39,12 @@ import com.ishland.c2me.opts.dfc.common.ast.misc.Multi2SingleNode;
 import com.ishland.c2me.opts.dfc.common.ast.misc.RangeChoiceF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.RangeChoiceF64Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.RoundingDFNode;
-import com.ishland.c2me.opts.dfc.common.ast.meta.Axis;
-import com.ishland.c2me.opts.dfc.common.ast.meta.Tiling;
 import com.ishland.c2me.opts.dfc.common.gen.CodeGenRegistry;
 import com.ishland.c2me.opts.dfc.common.gen.jvm.BytecodeEmitter;
 import com.ishland.c2me.opts.dfc.common.gen.jvm.BytecodeGen;
+import com.ishland.c2me.opts.dfc.common.gen.jvm.InvocationShim;
 import com.ishland.c2me.opts.dfc.common.gen.jvm.PointwiseBytecodeEmitter;
 import com.ishland.c2me.opts.dfc.common.gen.jvm.Value;
-import com.ishland.c2me.opts.dfc.common.gen.jvm.InvocationShim;
 import org.objectweb.asm.Label;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.commons.InstructionAdapter;
@@ -528,8 +528,13 @@ public final class MiscNodeBytecodeEmitters {
         @Override
         public void emitBytecode(GradientF32Node node, BytecodeGen.Unit unit, Value dst, BytecodeGen.UnitKind mode) {
             InstructionAdapter m = unit.instructionAdapter();
-            float coordinateFactor = (node.toValue - node.fromValue) / (node.toCoord - node.fromCoord);
-            emitGradient(unit, m, node.axis, node.tiling, node.fromCoord, node.toCoord, node.fromValue,
+            int fromCoord = node.fromCoord.getValue(unit.context().compileContext());
+            int toCoord = node.toCoord.getValue(unit.context().compileContext());
+            if (fromCoord == toCoord) {
+                toCoord = fromCoord + 1;
+            }
+            float coordinateFactor = (node.toValue - node.fromValue) / (toCoord - fromCoord);
+            emitGradient(unit, m, node.axis, node.tiling, fromCoord, toCoord, node.fromValue,
                     coordinateFactor, Type.FLOAT_TYPE, dst);
         }
 

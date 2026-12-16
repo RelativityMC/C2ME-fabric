@@ -76,7 +76,7 @@ public class InvocationShim {
     }
 
     public static float invokeMathHelperClamp(float value, float min, float max) {
-        return MathHelper.clamp(value, min, max);
+        return Math.clamp(value, min, max);
     }
 
     public static double invokeMathHelperClampedLerp(final double delta, final double start, final double end) {
