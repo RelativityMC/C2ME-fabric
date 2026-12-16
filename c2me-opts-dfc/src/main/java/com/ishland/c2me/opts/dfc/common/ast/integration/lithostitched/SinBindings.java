@@ -1,25 +1,22 @@
 /*
- * The MIT License (MIT)
+ * SPDX-License-Identifier: LGPL-3.0-only
+ *
+ * This file is a part of Concurrent Chunk Management Engine,
+ * a mod designed to improve the chunk performance of Minecraft.
  *
  * Copyright (c) 2021-2026 ishland
  *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as
+ * published by the Free Software Foundation, version 3 only.
  *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
- * THE SOFTWARE.
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 package com.ishland.c2me.opts.dfc.common.ast.integration.lithostitched;
@@ -41,27 +38,27 @@ public class SinBindings {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SinBindings.class);
 
-    private static final Class<?> CLASS_SinDensityFunction;
+    private static final Class<?> CLASS_SinFunction;
     private static final MethodHandle MH_argument;
     public static final boolean AVAILABLE;
 
     static {
-        Class<?> class_SinDensityFunction = null;
+        Class<?> class_SinFunction = null;
         MethodHandle mh_argument = null;
         boolean available = false;
 
         if (FabricLoader.getInstance().isModLoaded("lithostitched")) {
             try {
-                class_SinDensityFunction = Class.forName("dev.worldgen.lithostitched.impl.worldgen.densityfunction.SinDensityFunction");
-                mh_argument = MethodHandles.lookup().findVirtual(class_SinDensityFunction, "argument", MethodType.methodType(DensityFunction.class));
+                class_SinFunction = Class.forName("dev.worldgen.lithostitched.impl.worldgen.densityfunction.SinFunction");
+                mh_argument = MethodHandles.lookup().findVirtual(class_SinFunction, "input", MethodType.methodType(DensityFunction.class));
                 available = true;
-                LOGGER.info("Bound to lithostitched dev.worldgen.lithostitched.impl.worldgen.densityfunction.SinDensityFunction");
+                LOGGER.info("Bound to lithostitched dev.worldgen.lithostitched.impl.worldgen.densityfunction.SinFunction");
             } catch (Throwable t) {
-                LOGGER.warn("Failed to bind to lithostitched dev.worldgen.lithostitched.impl.worldgen.densityfunction.SinDensityFunction", t);
+                LOGGER.warn("Failed to bind to lithostitched dev.worldgen.lithostitched.impl.worldgen.densityfunction.SinFunction", t);
             }
         }
 
-        CLASS_SinDensityFunction = class_SinDensityFunction;
+        CLASS_SinFunction = class_SinFunction;
         MH_argument = mh_argument;
         AVAILABLE = available;
     }
@@ -69,9 +66,9 @@ public class SinBindings {
     public static void register(FrontendRegistry<AstEmitter<? extends DensityFunction>> registry) {
         if (!AVAILABLE) return;
 
-        registry.registerExactMatch((Class<? extends DensityFunction>) CLASS_SinDensityFunction, function -> {
+        registry.registerExactMatch((Class<? extends DensityFunction>) CLASS_SinFunction, function -> {
             try {
-               return new SinNode(McToAst.toAst((DensityFunction) MH_argument.invoke(function)));
+                return new SinNode(McToAst.toAst((DensityFunction) MH_argument.invoke(function)));
             } catch (Throwable e) {
                 throw new RuntimeException(e);
             }

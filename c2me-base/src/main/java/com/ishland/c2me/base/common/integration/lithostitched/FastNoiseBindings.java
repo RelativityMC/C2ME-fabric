@@ -35,7 +35,7 @@ public class FastNoiseBindings {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(FastNoiseBindings.class);
 
-    public static final Class<?> CLASS_FastNoiseDensityFunction;
+    public static final Class<?> CLASS_FastNoiseFunction;
     public static final Class<?> CLASS_FastNoiseConfig;
     public static final MethodHandle MH_config;
     public static final MethodHandle MH_xzScale;
@@ -47,7 +47,7 @@ public class FastNoiseBindings {
     public static final boolean AVAILABLE;
 
     static {
-        Class<?> class_FastNoiseDensityFunction = null;
+        Class<?> class_FastNoiseFunction = null;
         Class<?> class_FastNoiseConfig = null;
         MethodHandle mh_config = null;
         MethodHandle mh_xzScale = null;
@@ -59,22 +59,22 @@ public class FastNoiseBindings {
 
         if (FabricLoader.getInstance().isModLoaded("lithostitched")) {
             try {
-                class_FastNoiseDensityFunction = Class.forName("dev.worldgen.lithostitched.impl.worldgen.densityfunction.FastNoiseDensityFunction");
+                class_FastNoiseFunction = Class.forName("dev.worldgen.lithostitched.impl.worldgen.densityfunction.FastNoiseFunction");
                 class_FastNoiseConfig = Class.forName("dev.worldgen.lithostitched.api.worldgen.densityfunction.fastnoise.FastNoiseConfig");
-                mh_config = MethodHandles.lookup().findVirtual(class_FastNoiseDensityFunction, "config", MethodType.methodType(RegistryEntry.class));
-                mh_xzScale = MethodHandles.lookup().findVirtual(class_FastNoiseDensityFunction, "xzScale", MethodType.methodType(double.class));
-                mh_yScale = MethodHandles.lookup().findVirtual(class_FastNoiseDensityFunction, "yScale", MethodType.methodType(double.class));
-                mh_shiftX = MethodHandles.lookup().findVirtual(class_FastNoiseDensityFunction, "shiftX", MethodType.methodType(DensityFunction.class));
-                mh_shiftY = MethodHandles.lookup().findVirtual(class_FastNoiseDensityFunction, "shiftY", MethodType.methodType(DensityFunction.class));
-                mh_shiftZ = MethodHandles.lookup().findVirtual(class_FastNoiseDensityFunction, "shiftZ", MethodType.methodType(DensityFunction.class));
+                mh_config = MethodHandles.lookup().findVirtual(class_FastNoiseFunction, "config", MethodType.methodType(RegistryEntry.class));
+                mh_xzScale = MethodHandles.lookup().findVirtual(class_FastNoiseFunction, "xzScale", MethodType.methodType(double.class));
+                mh_yScale = MethodHandles.lookup().findVirtual(class_FastNoiseFunction, "yScale", MethodType.methodType(double.class));
+                mh_shiftX = MethodHandles.lookup().findVirtual(class_FastNoiseFunction, "shiftX", MethodType.methodType(DensityFunction.class));
+                mh_shiftY = MethodHandles.lookup().findVirtual(class_FastNoiseFunction, "shiftY", MethodType.methodType(DensityFunction.class));
+                mh_shiftZ = MethodHandles.lookup().findVirtual(class_FastNoiseFunction, "shiftZ", MethodType.methodType(DensityFunction.class));
                 available = true;
-                LOGGER.info("Bound to lithostitched dev.worldgen.lithostitched.impl.worldgen.densityfunction.FastNoiseDensityFunction");
+                LOGGER.info("Bound to lithostitched dev.worldgen.lithostitched.impl.worldgen.densityfunction.FastNoiseFunction");
             } catch (Throwable t) {
-                LOGGER.warn("Failed to bind to lithostitched dev.worldgen.lithostitched.impl.worldgen.densityfunction.FastNoiseDensityFunction", t);
+                LOGGER.warn("Failed to bind to lithostitched dev.worldgen.lithostitched.impl.worldgen.densityfunction.FastNoiseFunction", t);
             }
         }
 
-        CLASS_FastNoiseDensityFunction = class_FastNoiseDensityFunction;
+        CLASS_FastNoiseFunction = class_FastNoiseFunction;
         CLASS_FastNoiseConfig = class_FastNoiseConfig;
         MH_config = mh_config;
         MH_xzScale = mh_xzScale;

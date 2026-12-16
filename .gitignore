@@ -110,6 +110,8 @@ gradle-app.setting
 .gradletasknamecache
 
 **/build/
+/cache/
+/logs/
 
 # Common working directory
 run*/

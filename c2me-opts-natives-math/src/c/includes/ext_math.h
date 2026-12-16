@@ -6,14 +6,17 @@
 #if defined(__AVX512F__)
 #define NOISEOPT_FLOAT_LANES 16
 #define NOISEOPT_DOUBLE_LANES 8
-#define NOISEOPT_BIOME_INTERLEAVE 1
+#define NOISEOPT_BIOME_LANES 4
+#define NOISEOPT_BIOME_INTERLEAVE 2
 #elif defined(__AVX__)
 #define NOISEOPT_FLOAT_LANES 8
 #define NOISEOPT_DOUBLE_LANES 4
+#define NOISEOPT_BIOME_LANES 4
 #define NOISEOPT_BIOME_INTERLEAVE 2
 #else
 #define NOISEOPT_FLOAT_LANES 4
 #define NOISEOPT_DOUBLE_LANES 2
+#define NOISEOPT_BIOME_LANES 2
 #define NOISEOPT_BIOME_INTERLEAVE 2
 #endif
 #include <stdbool.h>
@@ -1707,7 +1710,7 @@ math_biome_access_sample(const int64_t theSeed, const int32_t x, const int32_t y
 
     double var28s[8];
 
-#pragma clang loop vectorize_width(NOISEOPT_DOUBLE_LANES) interleave_count(NOISEOPT_BIOME_INTERLEAVE)
+#pragma clang loop vectorize_width(NOISEOPT_BIOME_LANES) interleave_count(NOISEOPT_BIOME_INTERLEAVE)
     for (uint32_t var11 = 0; var11 < 8; ++var11) {
         uint32_t var12 = var11 & 4;
         uint32_t var13 = var11 & 2;

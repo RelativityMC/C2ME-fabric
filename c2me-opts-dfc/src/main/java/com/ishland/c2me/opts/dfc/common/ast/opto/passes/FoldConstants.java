@@ -1,25 +1,22 @@
 /*
- * The MIT License (MIT)
+ * SPDX-License-Identifier: LGPL-3.0-only
+ *
+ * This file is a part of Concurrent Chunk Management Engine,
+ * a mod designed to improve the chunk performance of Minecraft.
  *
  * Copyright (c) 2021-2026 ishland
  *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as
+ * published by the Free Software Foundation, version 3 only.
  *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
- * THE SOFTWARE.
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 package com.ishland.c2me.opts.dfc.common.ast.opto.passes;
@@ -36,11 +33,14 @@ import com.ishland.c2me.opts.dfc.common.ast.binary.MinNode;
 import com.ishland.c2me.opts.dfc.common.ast.binary.MinShortF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.binary.MinShortF64Node;
 import com.ishland.c2me.opts.dfc.common.ast.binary.MulNode;
+import com.ishland.c2me.opts.dfc.common.ast.binary.PowNode;
 import com.ishland.c2me.opts.dfc.common.ast.conversion.ToF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.conversion.ToF64Node;
 import com.ishland.c2me.opts.dfc.common.ast.integration.lithostitched.misc.MixNode;
-import com.ishland.c2me.opts.dfc.common.ast.misc.CacheLikeF32Node;
+import com.ishland.c2me.opts.dfc.common.ast.misc.CacheF32Node;
+import com.ishland.c2me.opts.dfc.common.ast.misc.ClampF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.ConstantF32Node;
+import com.ishland.c2me.opts.dfc.common.ast.misc.InterpolatedF32Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.ConstantF64Node;
 import com.ishland.c2me.opts.dfc.common.ast.misc.ConstantNodeLike;
 import com.ishland.c2me.opts.dfc.common.ast.misc.LerpNode;
@@ -90,24 +90,7 @@ public class FoldConstants implements AstTransformer {
 
                 yield addNode;
             }
-            case DivNode divNode -> {
-                if (divNode.left instanceof ConstantF64Node c && c.getValue() == 0.0) { // special case defined in vanilla
-                    yield new ConstantF64Node(0.0);
-                }
-                if (divNode.left instanceof ConstantF32Node c && c.getValue() == 0.0F) { // special case defined in vanilla
-                    yield new ConstantF32Node(0.0F);
-                }
-
-                yield divNode;
-            }
             case MulNode mulNode -> {
-                if (mulNode.left instanceof ConstantF64Node c && c.getValue() == 0.0) { // special case defined in vanilla
-                    yield new ConstantF64Node(0.0);
-                }
-                if (mulNode.left instanceof ConstantF32Node c && c.getValue() == 0.0F) { // special case defined in vanilla
-                    yield new ConstantF32Node(0.0F);
-                }
-
                 // TreeNormalization: const left
                 if (mulNode.left instanceof ConstantF64Node c && c.getValue() == 1.0) {
                     yield mulNode.right;
@@ -117,6 +100,31 @@ public class FoldConstants implements AstTransformer {
                 }
 
                 yield mulNode;
+            }
+            case PowNode powNode -> {
+                if (powNode.getReturnType() == AstNode.ReturnType.F32 &&
+                        !(powNode.left instanceof ConstantNodeLike) &&
+                        powNode.right instanceof ConstantF32Node exponentNode) {
+                    float exponent = exponentNode.getValue();
+                    float absExponent = Math.abs(exponent);
+                    AstNode specialized;
+                    if (absExponent == 0.5F) {
+                        specialized = new SqrtNode(powNode.left);
+                    } else if (absExponent == 1.0F) {
+                        specialized = powNode.left;
+                    } else if (absExponent == 2.0F) {
+                        specialized = new SquareNode(powNode.left);
+                    } else if (absExponent == 3.0F) {
+                        specialized = new CubeNode(powNode.left);
+                    } else {
+                        yield powNode;
+                    }
+                    yield exponent < 0.0F
+                            ? new DivNode(new ConstantF32Node(1.0F), specialized)
+                            : specialized;
+                }
+
+                yield powNode;
             }
             case MaxShortF64Node maxShortF64Node -> {
                 if (maxShortF64Node.left instanceof ConstantF64Node c1 && c1.getValue() >= maxShortF64Node.rightMax) {
@@ -200,12 +208,27 @@ public class FoldConstants implements AstTransformer {
 
                 yield mixNode;
             }
-            case CacheLikeF32Node cacheLikeF32Node -> {
-                if (cacheLikeF32Node.getDelegate() instanceof ConstantF32Node c) { // all registered caches act the same with constant operand, for now
-                    yield c;
+            case ClampF32Node clampF32Node -> {
+                if (clampF32Node.input instanceof ConstantF32Node c) {
+                    yield new ConstantF32Node(ClampF32Node.computeF32(c.getValue(), clampF32Node.min, clampF32Node.max));
+                }
+
+                yield clampF32Node;
+            }
+            case CacheF32Node cacheLikeF32Node -> {
+                if (cacheLikeF32Node.getDelegate().getVariantAxes() == AstNode.VariantAxes.AXIS_NONE) {
+                    yield cacheLikeF32Node.getDelegate();
                 }
 
                 yield cacheLikeF32Node;
+            }
+            case InterpolatedF32Node interpolatedF32Node -> {
+                if (interpolatedF32Node.getDelegate() instanceof ConstantF32Node c &&
+                        Float.isFinite(c.getValue()) && c.getValue() != 0.0F) {
+                    yield c;
+                }
+
+                yield interpolatedF32Node;
             }
             case LerpNode lerpNode -> {
                 if (lerpNode.delta instanceof ConstantF64Node c) {

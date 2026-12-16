@@ -1,25 +1,22 @@
 /*
- * The MIT License (MIT)
+ * SPDX-License-Identifier: LGPL-3.0-only
+ *
+ * This file is a part of Concurrent Chunk Management Engine,
+ * a mod designed to improve the chunk performance of Minecraft.
  *
  * Copyright (c) 2021-2026 ishland
  *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as
+ * published by the Free Software Foundation, version 3 only.
  *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
- * THE SOFTWARE.
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 package com.ishland.c2me.opts.dfc.common.ast.integration.lithostitched.misc;
@@ -93,7 +90,8 @@ public class SelectF64Node implements AstNode {
     public boolean relaxedEquals(AstNode o) {
         if (o == null || getClass() != o.getClass()) return false;
         SelectF64Node that = (SelectF64Node) o;
-        if (!this.input.relaxedEquals(that.input) || !Arrays.equals(this.mins, that.mins) || !Arrays.equals(this.maxs, that.maxs)) return false;
+        if (!this.input.relaxedEquals(that.input) || !this.fallback.relaxedEquals(that.fallback) || !Arrays.equals(this.mins, that.mins) || !Arrays.equals(this.maxs, that.maxs))
+            return false;
         if (this.functions == that.functions)
             return true;
         if (this.functions == null || that.functions == null)
@@ -115,6 +113,7 @@ public class SelectF64Node implements AstNode {
     public int relaxedHashCode() {
         int result = 1;
         result = 31 * result + input.relaxedHashCode();
+        result = 31 * result + fallback.relaxedHashCode();
         result = 31 * result + Arrays.hashCode(mins);
         result = 31 * result + Arrays.hashCode(maxs);
         for (AstNode function : functions) {
@@ -129,10 +128,20 @@ public class SelectF64Node implements AstNode {
     }
 
     @Override
+    public @VariantAxes int getVariantAxes() {
+        int axes = this.input.getVariantAxes() | this.fallback.getVariantAxes();
+        for (AstNode function : this.functions) {
+            axes |= function.getVariantAxes();
+        }
+        return axes;
+    }
+
+    @Override
     public boolean equals(Object o) {
         if (o == null || getClass() != o.getClass()) return false;
         SelectF64Node that = (SelectF64Node) o;
-        if (!this.input.equals(that.input) || !Arrays.equals(this.mins, that.mins) || !Arrays.equals(this.maxs, that.maxs)) return false;
+        if (!this.input.equals(that.input) || !this.fallback.equals(that.fallback) || !Arrays.equals(this.mins, that.mins) || !Arrays.equals(this.maxs, that.maxs))
+            return false;
         if (this.functions == that.functions)
             return true;
         if (this.functions == null || that.functions == null)
@@ -154,6 +163,7 @@ public class SelectF64Node implements AstNode {
     public int hashCode() {
         int result = 1;
         result = 31 * result + input.hashCode();
+        result = 31 * result + fallback.hashCode();
         result = 31 * result + Arrays.hashCode(mins);
         result = 31 * result + Arrays.hashCode(maxs);
         for (AstNode function : functions) {

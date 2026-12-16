@@ -1,124 +1,125 @@
 /*
- * The MIT License (MIT)
+ * SPDX-License-Identifier: LGPL-3.0-only
+ *
+ * This file is a part of Concurrent Chunk Management Engine,
+ * a mod designed to improve the chunk performance of Minecraft.
  *
  * Copyright (c) 2021-2026 ishland
  *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as
+ * published by the Free Software Foundation, version 3 only.
  *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
- * THE SOFTWARE.
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 package com.ishland.c2me.opts.dfc.mixin;
 
 import com.google.common.base.Stopwatch;
-import com.ishland.c2me.opts.dfc.common.ast.opto.OptoPasses;
-import com.ishland.c2me.opts.dfc.common.ducks.NoiseRouterExtension;
+import com.ishland.c2me.opts.dfc.common.ducks.ISamplerCacheExtension;
 import com.ishland.c2me.opts.dfc.common.gen.jvm.BytecodeGen;
-import it.unimi.dsi.fastutil.objects.Reference2ReferenceMap;
-import it.unimi.dsi.fastutil.objects.Reference2ReferenceOpenHashMap;
+import com.ishland.c2me.opts.dfc.common.gen.jvm.CompiledEntry;
+import com.ishland.c2me.opts.dfc.common.util.CompilePassingUtils;
+import com.ishland.c2me.opts.dfc.common.util.MaterialRuleUtils;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import it.unimi.dsi.fastutil.objects.Reference2IntMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
+import net.minecraft.registry.RegistryEntryLookup;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.util.math.noise.FractalNoiseParameters;
 import net.minecraft.world.biome.source.util.MultiNoiseUtil;
-import net.minecraft.world.gen.OreVeinSampler;
 import net.minecraft.world.gen.chunk.AquiferSampler;
+import net.minecraft.world.gen.chunk.ChunkGeneratorSettings;
+import net.minecraft.world.gen.chunk.SpawnTarget;
 import net.minecraft.world.gen.densityfunction.DensityFunction;
 import net.minecraft.world.gen.noise.NoiseConfig;
 import net.minecraft.world.gen.noise.NoiseRouter;
+import net.minecraft.world.gen.sampler.SamplerCache;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 
 @Mixin(value = NoiseConfig.class, priority = 900)
 public class MixinNoiseConfig {
 
-    @Mutable
-    @Shadow @Final private NoiseRouter noiseRouter;
-
-    @Mutable
-    @Shadow @Final private MultiNoiseUtil.MultiNoiseSampler multiNoiseSampler;
-
-    @Mutable
     @Shadow
     @Final
-    private Optional<AquiferSampler.Config> aquifer;
+    private NoiseRouter noiseRouter;
 
-    @Mutable
     @Shadow
     @Final
-    private List<OreVeinSampler> oreVeins;
+    private SamplerCache cache;
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void postCreate(CallbackInfo ci) {
         Stopwatch stopwatch = Stopwatch.createStarted();
-        Reference2ReferenceMap<DensityFunction, OptoPasses.AstPair> optoCache = new Reference2ReferenceOpenHashMap<>();
-        Reference2ReferenceMap<DensityFunction, DensityFunction> tempCache = new Reference2ReferenceOpenHashMap<>();
-        NoiseRouter original = this.noiseRouter;
-        BytecodeGen.Context genContext = BytecodeGen.initContext();
-        this.noiseRouter = new NoiseRouter(
-                genContext.compileDelayed("temperature", this.noiseRouter.temperature()),
-                genContext.compileDelayed("vegetation", this.noiseRouter.vegetation()),
-                genContext.compileDelayed("continents", this.noiseRouter.continents()),
-                genContext.compileDelayed("erosion", this.noiseRouter.erosion()),
-                genContext.compileDelayed("depth", this.noiseRouter.depth()),
-                genContext.compileDelayed("ridges", this.noiseRouter.ridges()),
-                genContext.compileDelayed("preliminary_surface_level", this.noiseRouter.preliminarySurfaceLevel()),
-                genContext.compileDelayed("final_density", this.noiseRouter.finalDensity())
-        );
-        ((NoiseRouterExtension) (Object) this.noiseRouter).c2me$setOriginalNoiseRouter(original);
-        this.aquifer = this.aquifer.map(config -> new AquiferSampler.Config(
-                genContext.compileDelayed("aquifer_barrier", config.barrierNoise()),
-                genContext.compileDelayed("aquifer_fluidLevelFloodedness", config.fluidLevelFloodednessNoise()),
-                genContext.compileDelayed("aquifer_fluidLevelSpread", config.fluidLevelSpreadNoise()),
-                genContext.compileDelayed("aquifer_lava", config.lavaNoise()),
-                genContext.compileDelayed("aquifer_exclusion", config.exclusion()),
-                genContext.compileDelayed("aquifer_surfaceLevel", config.surfaceLevel())
-        ));
-        List<OreVeinSampler> newVeins = new ArrayList<>(this.oreVeins.size());
-        List<OreVeinSampler> originalVeins = this.oreVeins;
-        for (int i = 0, veinsSize = originalVeins.size(); i < veinsSize; i++) {
-            OreVeinSampler oreVein = originalVeins.get(i);
-            newVeins.add(new OreVeinSampler(
-                    oreVein.oreBlock(),
-                    oreVein.rawOreBlock(),
-                    oreVein.fillerBlock(),
-                    oreVein.rawOreChance(),
-                    genContext.compileDelayed("oreVein_" + i + "_density", oreVein.density()),
-                    genContext.compileDelayed("oreVein_" + i + "_richness", oreVein.richness()),
-                    genContext.compileDelayed("oreVein_" + i + "_fillerGap", oreVein.fillerGap())
-            ));
+        BytecodeGen.Context context = BytecodeGen.newContext((NoiseConfig) (Object) this);
+        context.registerDF("noiseRouter_temperature", this.noiseRouter.temperature());
+        context.registerDF("noiseRouter_vegetation", this.noiseRouter.vegetation());
+        context.registerDF("noiseRouter_continents", this.noiseRouter.continents());
+        context.registerDF("noiseRouter_erosion", this.noiseRouter.erosion());
+        context.registerDF("noiseRouter_depth", this.noiseRouter.depth());
+        context.registerDF("noiseRouter_ridges", this.noiseRouter.ridges());
+        context.registerDF("noiseRouter_chunkSurfaceLevel", this.noiseRouter.chunkSurfaceLevel());
+        context.registerDF("noiseRouter_finalDensity", this.noiseRouter.finalDensity());
+        if (CompilePassingUtils.SETTINGS.isBound()) {
+            ChunkGeneratorSettings chunkGeneratorSettings = CompilePassingUtils.SETTINGS.get();
+            if (chunkGeneratorSettings.aquifers().isPresent()) {
+                AquiferSampler.Config config = chunkGeneratorSettings.aquifers().get();
+                context.registerDF("aquifer_barrierNoise", config.barrierNoise());
+                context.registerDF("aquifer_fluidLevelFloodednessNoise", config.fluidLevelFloodednessNoise());
+                context.registerDF("aquifer_fluidLevelSpreadNoise", config.fluidLevelSpreadNoise());
+                context.registerDF("aquifer_lavaNoise", config.lavaNoise());
+                context.registerDF("aquifer_exclusion", config.exclusion());
+                context.registerDF("aquifer_surfaceLevel", config.surfaceLevel());
+            }
+            for (int i = 0, targetSize = chunkGeneratorSettings.spawnTarget().size(); i < targetSize; i++) {
+                SpawnTarget spawnTarget = chunkGeneratorSettings.spawnTarget().get(i);
+                int j = 0;
+                for (Map.Entry<RegistryEntry<DensityFunction>, MultiNoiseUtil.ParameterRange> entry : spawnTarget.parameters().entrySet()) {
+                    RegistryEntry<DensityFunction> registryEntry = entry.getKey();
+                    String baseName = "spawnTarget_" + i + "_" + j + "_" +
+                            registryEntry.getIdAsStringOptional().orElse("unregistered")
+                                    .toLowerCase()
+                                    .replaceAll("[^a-z0-9_]+", "_")
+                                    .replaceAll("^_+|_+$", "");
+                    context.registerDF(baseName, registryEntry.value());
+                    j++;
+                }
+            }
+            ReferenceOpenHashSet<DensityFunction> dfFromMaterialRules = new ReferenceOpenHashSet<>();
+            MaterialRuleUtils.extractDfFromMaterialRules(dfFromMaterialRules, chunkGeneratorSettings.materialRule().value());
+            for (DensityFunction df : dfFromMaterialRules) {
+                context.registerDF("materialRule", df);
+            }
         }
-        this.oreVeins = List.copyOf(newVeins);
-        this.multiNoiseSampler = new MultiNoiseUtil.MultiNoiseSampler(
-                genContext.compileDelayed("multiNoiseSampler_temperature", this.multiNoiseSampler.temperature()),
-                genContext.compileDelayed("multiNoiseSampler_vegetation", this.multiNoiseSampler.humidity()),
-                genContext.compileDelayed("multiNoiseSampler_continents", this.multiNoiseSampler.continentalness()),
-                genContext.compileDelayed("multiNoiseSampler_erosion", this.multiNoiseSampler.erosion()),
-                genContext.compileDelayed("multiNoiseSampler_depth", this.multiNoiseSampler.depth()),
-                genContext.compileDelayed("multiNoiseSampler_ridges", this.multiNoiseSampler.weirdness())
-        );
-        BytecodeGen.finalizeCompilation(genContext);
+        CompiledEntry compiledEntry = context.finish();
+        if (compiledEntry != null) {
+            for (Reference2IntMap.Entry<DensityFunction> entry : context.getDFRoots().reference2IntEntrySet()) {
+                ((ISamplerCacheExtension) this.cache).c2me$injectCache(entry.getKey(), compiledEntry.getRootsUnsafe()[entry.getIntValue()]);
+            }
+        }
         stopwatch.stop();
         System.out.println(String.format("Density function compilation finished in %s", stopwatch));
+    }
+
+    @WrapMethod(method = "create(Lnet/minecraft/registry/RegistryEntryLookup;JLnet/minecraft/world/gen/chunk/ChunkGeneratorSettings;)Lnet/minecraft/world/gen/noise/NoiseConfig;")
+    private static NoiseConfig wrapNormalCreate(RegistryEntryLookup<FractalNoiseParameters> noiseParametersLookup, long legacyWorldSeed, ChunkGeneratorSettings chunkGeneratorSettings, Operation<NoiseConfig> original) {
+        return ScopedValue
+                .where(CompilePassingUtils.SETTINGS, chunkGeneratorSettings)
+                .call(() -> original.call(noiseParametersLookup, legacyWorldSeed, chunkGeneratorSettings));
     }
 
 }
