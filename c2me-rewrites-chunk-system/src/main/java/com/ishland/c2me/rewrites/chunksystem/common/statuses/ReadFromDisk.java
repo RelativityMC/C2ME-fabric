@@ -190,7 +190,7 @@ public class ReadFromDisk extends NewChunkStatus {
         return Completable.defer(() -> Completable.fromCompletionStage(syncWithLightEngine(context)))
                 .observeOn(Schedulers.from(((IThreadedAnvilChunkStorage) context.tacs()).getMainThreadExecutor()))
                 .andThen((CompletableObserver observer) -> {
-                    if (context.holder().getTargetStatus().ordinal() > this.ordinal()) { // saving cancelled
+                    if (context.holder().getTargetStatus().ordinal() >= this.ordinal()) { // saving cancelled
                         cancellable.cancel();
                         observer.onError(new CancellationException());
                     } else {
