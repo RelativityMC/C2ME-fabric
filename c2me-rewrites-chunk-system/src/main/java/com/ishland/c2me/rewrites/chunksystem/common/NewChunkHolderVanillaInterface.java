@@ -277,7 +277,11 @@ public class NewChunkHolderVanillaInterface extends ChunkHolder implements IFast
     @Nullable
     @Override
     public WorldChunk getWorldChunk() {
-        return this.getTickingFuture().getNow(UNLOADED_WORLD_CHUNK).orElse(null); // TODO
+        if (this.newHolder.getStatus().ordinal() >= NewChunkStatus.BLOCK_TICKING.ordinal()) {
+            return this.c2me$immediateWorldChunk();
+        } else {
+            return null;
+        }
     }
 
     @Override
