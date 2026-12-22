@@ -39,18 +39,35 @@ import it.unimi.dsi.fastutil.longs.Long2IntMaps;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.world.ChunkHolder;
+import net.minecraft.server.world.ChunkLevels;
 import net.minecraft.server.world.ServerChunkLoadingManager;
-import net.minecraft.util.collection.BoundedRegionArray;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.thread.ThreadExecutor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
 
 public class TheChunkSystem extends StatusAdvancingScheduler<ChunkPos, ChunkState, ChunkLoadingContext, NewChunkHolderVanillaInterface> {
+
+    private static final IntSupplier[] constantSuppliers;
+    private static final IntConsumer noopConsumer = _ -> {};
+
+    static {
+        IntSupplier[] suppliers = new IntSupplier[ChunkLevels.INACCESSIBLE + 1];
+        for (int i = 0; i < suppliers.length; i ++) {
+            int finalI = i;
+            suppliers[i] = () -> finalI;
+        }
+        constantSuppliers = suppliers;
+    }
+
+    private static int clampLevel(int level) {
+        return Math.clamp(level, 0, constantSuppliers.length - 1);
+    }
 
     private final Logger LOGGER;
 
@@ -163,12 +180,12 @@ public class TheChunkSystem extends StatusAdvancingScheduler<ChunkPos, ChunkStat
         assert !Thread.holdsLock(this.managedTickets);
         final int oldLevel;
         final ChunkHolder ret;
+        final ChunkPos key = ChunkPos.fromLong(pos);
 
         synchronized (this.managedTickets) {
             oldLevel = this.managedTickets.put(pos, level);
             NewChunkStatus oldStatus = c2me$getDeferredStatusFromVanillaLevel(oldLevel);
             NewChunkStatus newStatus = c2me$getDeferredStatusFromVanillaLevel(level);
-            final ChunkPos key = ChunkPos.fromLong(pos);
             if (oldStatus != newStatus) {
                 NewChunkHolderVanillaInterface vanillaHolder;
                 ItemHolder<ChunkPos, ChunkState, ChunkLoadingContext, NewChunkHolderVanillaInterface> holder;
@@ -187,6 +204,7 @@ public class TheChunkSystem extends StatusAdvancingScheduler<ChunkPos, ChunkStat
                 if (!Config.useLegacyScheduling) {
                     vanillaHolder.updateDeferredStatus(NewChunkStatus.fromVanillaLevel(level));
                 }
+                vanillaHolder.setCompletedLevel(clampLevel(level));
 
                 if (oldStatus != this.getUnloadedStatus()) {
                     this.removeTicket(key, TicketTypeExtension.VANILLA_LEVEL, key, oldStatus);
@@ -204,6 +222,9 @@ public class TheChunkSystem extends StatusAdvancingScheduler<ChunkPos, ChunkStat
                 if (!Config.useLegacyScheduling && vanillaHolder != null) {
                     vanillaHolder.updateDeferredStatus(NewChunkStatus.fromVanillaLevel(level));
                 }
+                if (vanillaHolder != null) {
+                    vanillaHolder.setCompletedLevel(clampLevel(level));
+                }
                 if (newStatus != this.getUnloadedStatus() && vanillaHolder != null) {
                     ret = vanillaHolder;
                 } else {
@@ -213,6 +234,9 @@ public class TheChunkSystem extends StatusAdvancingScheduler<ChunkPos, ChunkStat
         }
 
         LifecycleEventInvoker.invokeChunkTicketLevelUpdated(((IThreadedAnvilChunkStorage) this.tacs).getWorld(), pos, oldLevel, level, ret);
+
+        ((IThreadedAnvilChunkStorage) this.tacs).getWorldGenScheduler().updateLevel(key, constantSuppliers[clampLevel(oldLevel)], clampLevel(level), noopConsumer);
+        ((IThreadedAnvilChunkStorage) this.tacs).getLightScheduler().updateLevel(key, constantSuppliers[clampLevel(oldLevel)], clampLevel(level), noopConsumer);
 
         return ret;
     }
