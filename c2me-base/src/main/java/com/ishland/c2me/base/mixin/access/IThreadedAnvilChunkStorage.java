@@ -26,6 +26,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.world.ChunkHolder;
 import net.minecraft.server.world.ChunkLevelType;
+import net.minecraft.server.world.ChunkTaskScheduler;
 import net.minecraft.server.world.ServerChunkLoadingManager;
 import net.minecraft.server.world.ServerLightingProvider;
 import net.minecraft.server.world.ServerWorld;
@@ -90,5 +91,11 @@ public interface IThreadedAnvilChunkStorage {
 
     @Accessor
     ServerChunkLoadingManager.LevelManager getLevelManager();
+
+    @Accessor
+    ChunkTaskScheduler getWorldGenScheduler();
+
+    @Accessor
+    ChunkTaskScheduler getLightScheduler();
 
 }
