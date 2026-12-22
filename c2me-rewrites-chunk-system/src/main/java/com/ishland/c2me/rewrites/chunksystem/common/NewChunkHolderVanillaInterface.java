@@ -344,7 +344,7 @@ public class NewChunkHolderVanillaInterface extends ChunkHolder implements IFast
 
     @Override
     public int getCompletedLevel() {
-        return ((NewChunkStatus) this.newHolder.getStatus()).toVanillaLevel();
+        return super.getCompletedLevel(); // use vanilla impl for priority
     }
 
     @Override
@@ -454,7 +454,7 @@ public class NewChunkHolderVanillaInterface extends ChunkHolder implements IFast
 
     @Override
     protected void setCompletedLevel(int level) {
-        throw new UnsupportedOperationException();
+        super.setCompletedLevel(level); // use vanilla impl for priority
     }
 
     @Override
