@@ -18,6 +18,9 @@ jobs:
         fetch-depth: 0
         submodules: true
 
+    - name: Apply FlowSched patch
+      run: git -C FlowSched apply ../patches/flowsched.patch
+
     - name: Set up JDK 25
       uses: actions/setup-java@v5
       with:
@@ -44,17 +47,6 @@ jobs:
       env:
         GPR_MAVEN_USER: ${{ github.actor }}
         GPR_MAVEN_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-    - name: upload to modrinth and curseforge
-      run: ./gradlew publishMods
-      if: github.ref == 'refs/heads/dev/26.4.0'
-      env:
-        MODRINTH_TOKEN: ${{ secrets.MODRINTH_UPLOAD_TOKEN }}
-        CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
-        GITHUB_EVENT_RAW_PATH: ${{ github.event_path }}
-        GPR_MAVEN_USER: ${{ github.actor }}
-        GPR_MAVEN_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      continue-on-error: true
 
     - name: Upload Artifact
       uses: actions/upload-artifact@v4

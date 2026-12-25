@@ -21,6 +21,7 @@
 
 package com.ishland.c2me.rewrites.chunkio.common;
 
+import com.ishland.c2me.base.common.affinity.ThreadAffinity;
 import com.ibm.asyncutil.util.Either;
 import com.ishland.c2me.base.common.GlobalExecutors;
 import com.ishland.c2me.base.common.structs.RawByteArrayOutputStream;
@@ -105,6 +106,7 @@ public class C2MEStorageThread extends Thread {
 
     @Override
     public void run() {
+        ThreadAffinity.pinCurrentThread();
         main_loop:
         while (true) {
             boolean hasWork = false;

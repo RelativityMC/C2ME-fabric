@@ -1,0 +1,57 @@
+diff --git a/src/main/java/com/ishland/flowsched/executor/ExecutorManager.java b/src/main/java/com/ishland/flowsched/executor/ExecutorManager.java
+index c7d45ad..20293e5 100644
+--- a/src/main/java/com/ishland/flowsched/executor/ExecutorManager.java
++++ b/src/main/java/com/ishland/flowsched/executor/ExecutorManager.java
+@@ -77,6 +77,15 @@ public class ExecutorManager {
+      * @param urgentThreadInitializer the urgent thread initializer, or {@code null} to disable the urgent thread.
+      */
+     public ExecutorManager(int workerThreadCount, Consumer<Thread> threadInitializer, Runnable threadPrologue, int priorityCount, Consumer<Thread> urgentThreadInitializer) {
++        this(workerThreadCount, threadInitializer, threadPrologue, priorityCount, urgentThreadInitializer, null);
++    }
++
++    /**
++     * Same as above, with an additional prologue run on the urgent thread.
++     *
++     * @param urgentThreadPrologue the urgent thread prologue, or {@code null}.
++     */
++    public ExecutorManager(int workerThreadCount, Consumer<Thread> threadInitializer, Runnable threadPrologue, int priorityCount, Consumer<Thread> urgentThreadInitializer, Runnable urgentThreadPrologue) {
+         globalWorkQueue = new BucketTaskPriorityQueue(priorityCount);
+         workerThreads = new WorkerThread[workerThreadCount];
+         for (int i = 0; i < workerThreadCount; i++) {
+@@ -86,7 +95,7 @@ public class ExecutorManager {
+             workerThreads[i] = thread;
+         }
+         if (urgentThreadInitializer != null) {
+-            final UrgentWorkerThread thread = new UrgentWorkerThread(this);
++            final UrgentWorkerThread thread = new UrgentWorkerThread(this, urgentThreadPrologue);
+             this.urgentThread = thread;
+             urgentThreadInitializer.accept(thread);
+             thread.start();
+diff --git a/src/main/java/com/ishland/flowsched/executor/UrgentWorkerThread.java b/src/main/java/com/ishland/flowsched/executor/UrgentWorkerThread.java
+index 5e7063c..d6259e3 100644
+--- a/src/main/java/com/ishland/flowsched/executor/UrgentWorkerThread.java
++++ b/src/main/java/com/ishland/flowsched/executor/UrgentWorkerThread.java
+@@ -5,12 +5,22 @@ public class UrgentWorkerThread extends Thread {
+     private final ExecutorManager executorManager;
+     private volatile boolean shutdown = false;
+ 
+-    UrgentWorkerThread(ExecutorManager executorManager) {
++    private final Runnable threadPrologue;
++
++    UrgentWorkerThread(ExecutorManager executorManager, Runnable threadPrologue) {
+         this.executorManager = executorManager;
++        this.threadPrologue = threadPrologue;
+     }
+ 
+     @Override
+     public void run() {
++        if (this.threadPrologue != null) {
++            try {
++                this.threadPrologue.run();
++            } catch (Throwable t) {
++                t.printStackTrace();
++            }
++        }
+         while (!this.shutdown) {
+             this.executorManager.urgentWakeup.acquireUninterruptibly();
+             if (this.shutdown) {

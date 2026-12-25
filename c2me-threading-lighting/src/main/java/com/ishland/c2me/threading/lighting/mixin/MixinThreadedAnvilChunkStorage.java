@@ -21,6 +21,7 @@
 
 package com.ishland.c2me.threading.lighting.mixin;
 
+import com.ishland.c2me.base.common.affinity.ThreadAffinity;
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -57,7 +58,8 @@ public class MixinThreadedAnvilChunkStorage {
                 1, 1,
                 0, TimeUnit.SECONDS,
                 new LinkedBlockingQueue<>(),
-                new ThreadFactoryBuilder().setPriority(Thread.NORM_PRIORITY - 1).setDaemon(true).setNameFormat(String.format("%s - Light", world.getRegistryKey().getValue().toUnderscoreSeparatedString())).build()
+                new ThreadFactoryBuilder().setPriority(Thread.NORM_PRIORITY - 1).setDaemon(true).setNameFormat(String.format("%s - Light", world.getRegistryKey().getValue().toUnderscoreSeparatedString()))
+                        .setThreadFactory(r -> new Thread(ThreadAffinity.pinned(r))).build()
         );
         return original.call(lightThread, name);
     }

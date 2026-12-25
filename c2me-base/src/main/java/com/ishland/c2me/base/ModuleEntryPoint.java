@@ -21,6 +21,7 @@
 
 package com.ishland.c2me.base;
 
+import com.ishland.c2me.base.common.affinity.ThreadAffinity;
 import com.ishland.c2me.base.common.config.ConfigSystem;
 import com.ishland.c2me.base.common.threadpriority.ThreadPriorityPresets;
 import io.netty.util.internal.PlatformDependent;
@@ -213,6 +214,30 @@ public class ModuleEntryPoint {
         );
     }
 
+    private static final ThreadAffinity.Mode threadAffinityMode = new ConfigSystem.ConfigAccessor()
+            .key("threadAffinity.mode")
+            .comment("""
+                    Restricts C2ME threads to specific CPUs (Windows only). The server refuses to start if it cannot be applied.
+                    - off: no restriction
+                    - ecores: E-cores only (P-cores and LP-E-cores are excluded)
+                    - manual: the CPUs listed in threadAffinity.cpus
+                    """)
+            .getEnum(ThreadAffinity.Mode.class, PlatformDependent.isWindows() ? ThreadAffinity.Mode.ecores : ThreadAffinity.Mode.off, ThreadAffinity.Mode.off);
+
+    private static final String threadAffinityCpus = new ConfigSystem.ConfigAccessor()
+            .key("threadAffinity.cpus")
+            .comment("CPU numbers used in manual mode, for example \"4-7,9\". The log lists the type of every CPU.")
+            .getString("", "");
+
+    private static final boolean threadAffinityAllowNonECores = new ConfigSystem.ConfigAccessor()
+            .key("threadAffinity.allowNonECores")
+            .comment("Whether manual mode may use P-cores and LP-E-cores")
+            .getBoolean(false, false);
+
+    static {
+        ThreadAffinity.initialize(threadAffinityMode, threadAffinityCpus, threadAffinityAllowNonECores);
+    }
+
     public static final long globalExecutorParallelism;
 
     static {
@@ -230,6 +255,11 @@ public class ModuleEntryPoint {
                 .key("globalExecutorParallelism")
                 .comment("Configures the parallelism of global executor")
                 .getLong(value, value, ConfigSystem.LongChecks.THREAD_COUNT);
+
+        final int affinityCpus = ThreadAffinity.selectedCpuCount();
+        if (affinityCpus != 0 && globalExecutorParallelism > affinityCpus) {
+            ConfigSystem.LOGGER.warn("globalExecutorParallelism ({}) is larger than the number of assigned CPUs ({})", globalExecutorParallelism, affinityCpus);
+        }
 
         ConfigSystem.LOGGER.info("Global Executor Parallelism: {} configured, {} evaluated, {} default evaluated", globalExecutorParallelism, defaultParallelism, defaultEval);
     }

@@ -21,6 +21,7 @@
 
 package com.ishland.c2me.base.common.scheduler;
 
+import com.ishland.c2me.base.common.affinity.ThreadAffinity;
 import com.google.common.base.Preconditions;
 import io.netty.util.internal.PlatformDependent;
 import org.jetbrains.annotations.NotNull;
@@ -40,6 +41,7 @@ public class SingleThreadExecutor extends Thread implements Executor {
 
     @Override
     public void run() {
+        ThreadAffinity.pinCurrentThread();
         main_loop:
         while (true) {
             if (pollTasks()) {

@@ -21,6 +21,7 @@
 
 package com.ishland.c2me.base.common;
 
+import com.ishland.c2me.base.common.affinity.ThreadAffinity;
 import com.ishland.c2me.base.ModuleEntryPoint;
 import com.ishland.c2me.base.common.scheduler.SingleThreadExecutor;
 import com.ishland.flowsched.executor.ExecutorManager;
@@ -39,12 +40,16 @@ public class GlobalExecutors {
                 thread.setDaemon(true);
                 thread.setName("c2me-worker-%d".formatted(prioritizedSchedulerCounter.getAndIncrement()));
             },
-            () -> ModuleEntryPoint.threadPoolPriorityPreset.applyToCurrentThread(),
+            () -> {
+                ModuleEntryPoint.threadPoolPriorityPreset.applyToCurrentThread();
+                ThreadAffinity.pinCurrentThread();
+            },
             64,
             thread -> {
                 thread.setDaemon(true);
                 thread.setName("c2me-urgent");
-            }
+            },
+            ThreadAffinity::pinCurrentThread
     );
     public static final Executor p0Executor = prioritizedScheduler.executor(0);
 
